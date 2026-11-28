@@ -189,7 +189,7 @@ class FarmerUpcomingVisitsTests {
         String completed = visit(s, "2035-08-01T14:30:00Z");
         created(call("POST", "/attentions", Map.of("animalId", s.animal(), "visitId", completed,
                 "title", "Consulta", "description", "Evaluación estable",
-                "attentionDate", LocalDate.now(ZoneOffset.UTC).toString()), s.vet()));
+                "attentionDate", LocalDate.now(ZoneOffset.UTC).minusDays(1).toString()), s.vet()));
         String future = visit(s, "2035-09-01T14:30:00Z");
         assertThat(ids(call("GET", UPCOMING + "?from=2000-01-01T00:00:00Z&status=CANCELADA", null, s.farmer())
                 .data())).containsExactly(future);
@@ -226,7 +226,7 @@ class FarmerUpcomingVisitsTests {
         String visit = visit(s, "2035-06-01T14:30:00Z");
         String attention = created(call("POST", "/attentions", Map.of("animalId", s.animal(),
                 "title", "Consulta", "description", "Evaluación estable",
-                "attentionDate", LocalDate.now(ZoneOffset.UTC).toString()), s.vet()));
+                "attentionDate", LocalDate.now(ZoneOffset.UTC).minusDays(1).toString()), s.vet()));
         String followUp = created(call("POST", "/visits/follow-up", Map.of("attentionId", attention,
                 "scheduledAt", "2035-07-01T14:30:00Z"), s.vet()));
         var farmer = call("GET", UPCOMING, null, s.farmer());
