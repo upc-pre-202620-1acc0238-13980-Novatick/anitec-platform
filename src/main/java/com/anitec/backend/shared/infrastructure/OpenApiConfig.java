@@ -121,6 +121,8 @@ public class OpenApiConfig {
                 if(operation.getRequestBody()!=null||operation.getParameters()!=null)error(operation,"400","VALIDATION_ERROR: cuerpo/parámetros inválidos; ver details. Recuperación: RECOVERY_CODE_INVALID si el código no es utilizable.");
                 if(path.contains("{")||(path.startsWith("/api/v1/subscription")&&!path.endsWith("/plans"))||path.startsWith("/api/v1/visits")||path.startsWith("/api/v1/attentions"))error(operation,"404","NOT_FOUND: recurso referenciado inexistente");
                 if(!verb.equals("GET")&&!publicAuth)error(operation,"409","Conflicto de estado, integridad o concurrencia: INVALID_STATE_TRANSITION, ALREADY_EXISTS, INVALID_REFERENCE, CONCURRENT_UPDATE; en animales ANIMAL_VERSION_CONFLICT/DUPLICATE_ANIMAL_CODE; en clínica ATTENTION_REQUIRED/ATTENTION_ALREADY_EXISTS cuando corresponda.");
+                if(path.equals("/api/v1/attentions/{attentionId}")&&verb.equals("PUT"))
+                    error(operation,"409","ATTENTION_VERSION_CONFLICT: vuelva a consultar antes de actualizar.");
                 if(path.equals("/api/v1/subscription/my-subscription"))error(operation,"409","CONCURRENT_UPDATE durante propagación del vencimiento: volver a consultar");
                 if(!verb.equals("GET")&&(path.startsWith("/api/v1/animals")||path.startsWith("/api/v1/invitations")||path.startsWith("/api/v1/vet-links")||path.startsWith("/api/v1/attentions")||path.startsWith("/api/v1/visits")||path.startsWith("/api/v1/subscription")))error(operation,"422","Regla de negocio no satisfecha: elegibilidad, cupo, perfil, plan o transición. Consultar errorCode, no inferir datos privados.");
                 if(path.equals("/api/v1/auth/register"))error(operation,"409","EMAIL_ALREADY_REGISTERED: correo ya registrado");
@@ -167,6 +169,12 @@ public class OpenApiConfig {
             enumProperty(api,"FarmerAppointmentView","status",List.of("PROGRAMADA"));
             nullable(api,"VisitResponse","reason");
             nullable(api,"AttentionDetail","instructions");
+            nullable(api,"TreatmentView","name");
+            nullable(api,"TreatmentInput","name");
+            nullable(api,"VaccinationView","observations");
+            nullable(api,"VaccinationInput","observations");
+            nullable(api,"CareItemView","authorName");
+            nullable(api,"RecentCareView","animalName");
             nullable(api,"SubscriptionView","endsAt");
             nullable(api,"PaymentResultView","endsAt");
             nullable(api,"LinkView","revokedAt");
@@ -187,12 +195,12 @@ public class OpenApiConfig {
     private static String success(String verb,String path){
         if(path.equals("/api/v1/auth/password-recovery/confirm"))return "204";
         if(path.equals("/api/v1/auth/resend-code")||path.equals("/api/v1/auth/password-recovery/request"))return "202";
-        if(verb.equals("POST")&&(Set.of("/api/v1/auth/register","/api/v1/farms","/api/v1/animals","/api/v1/invitations","/api/v1/visits/schedule","/api/v1/visits/follow-up","/api/v1/attentions").contains(path)||path.endsWith("/observations")||path.endsWith("/instructions")))return "201";
+        if(verb.equals("POST")&&(Set.of("/api/v1/auth/register","/api/v1/farms","/api/v1/animals","/api/v1/invitations","/api/v1/visits/schedule","/api/v1/visits/follow-up","/api/v1/attentions").contains(path)||path.endsWith("/observations")||path.endsWith("/instructions")||path.endsWith("/care-items")))return "201";
         return "200";
     }
     private static List<String> roles(String verb,String path){
         if(path.startsWith("/api/v1/auth/"))return List.of();
-        if(path.equals("/api/v1/visits/upcoming")&&verb.equals("GET"))return List.of("GANADERO");
+        if((path.equals("/api/v1/visits/upcoming")||path.equals("/api/v1/attentions/recent-care"))&&verb.equals("GET"))return List.of("GANADERO");
         if(path.startsWith("/api/v1/visits")||(path.startsWith("/api/v1/attentions")&&!verb.equals("GET"))||path.equals("/api/v1/invitations/pending")||path.endsWith("/respond")||path.equals("/api/v1/vet-links/my-farmers")||path.equals("/api/v1/vet-links/capacity"))return List.of("VETERINARIO");
         if((path.startsWith("/api/v1/animals")&&(!verb.equals("GET")||path.endsWith("/capacity")))||(path.equals("/api/v1/farms")&&verb.equals("POST"))||(path.equals("/api/v1/invitations")&&verb.equals("POST"))||(path.startsWith("/api/v1/vet-links/")&&verb.equals("DELETE")))return List.of("GANADERO");
         return List.of("GANADERO","VETERINARIO");

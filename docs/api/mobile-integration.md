@@ -166,6 +166,39 @@ otra atención de la misma cita. Atención clínica y complementos respetan auto
 Para una finca sin location, mostrar **Ubicación no registrada**. La visita identifica al animal y permite
 consultar la finca autorizada; no hay una dirección geográfica nueva ni una ubicación persistida por cita.
 
+### Veterinary Care ampliado
+
+| Operación | Contrato y uso |
+|---|---|
+| Crear atención | `POST /attentions` → **201 AttentionDetail**. Los campos originales se conservan. `treatments[]` acepta `name?`, `description` y `appliedDate`. `vaccinations[]` acepta `name`, `appliedDate` y `observations?`. `careItems[]` acepta hasta 50 objetos `{ "content": "..." }`. Todos los componentes se guardan en una transacción. |
+| Agregar tratamiento o vacuna | `POST /attentions/{attentionId}/treatments` o `/vaccinations` con los mismos campos respectivos. Conservan **200** y el sobre sin datos de componente. Recargar el detalle para confirmar. |
+| Detalle e historial | `GET /attentions/{attentionId}` y `GET /animals/{animalId}/medical-history` preservan autorización y campos anteriores. El detalle añade `version`. Los tratamientos devuelven `id`, `name`, `description`, `date`; las vacunas, `id`, `name`, `observations`, `date`. Mostrar la descripción histórica cuando el nombre no existe. |
+| Cuidados independientes | `POST /attentions/{attentionId}/care-items` con `{ "content": "..." }` → **201 CareItemView**. `GET` a la misma ruta → **200** con lista, vacía cuando corresponda. Elementos con `id`, `attentionId`, `content`, `authorId`, `authorName`, `createdAt` y `source` (`INDEPENDENT` o `LEGACY`). Orden ascendente por fecha de registro y UUID. |
+| Compatibilidad de indicaciones | `instructions` en el POST original y `GET/POST/PUT /attentions/{attentionId}/instructions` mantienen el texto clásico versionado. Cuando está ausente, el GET clásico responde 200 sin `data`. La lista nueva proyecta solo su versión vigente como `LEGACY` y conserva el historial completo en la base. Las operaciones nuevas agregan elementos independientes. Las actualizaciones clásicas no los sobrescriben. |
+| Editar datos generales | `PUT /attentions/{attentionId}` con `expectedVersion`, `title`, `description`, `attentionDate` → **200 AttentionDetail**. Usar `version` del GET de detalle. Ante **409 ATTENTION_VERSION_CONFLICT**, recargar y solicitar al usuario una nueva confirmación. La edición general no cambia animal, propietario, veterinario, cita o complementos. Los complementos se agregan con sus rutas; la edición y eliminación individual quedan fuera de este contrato. |
+| Inicio GANADERO | `GET /attentions/recent-care?page=0&size=3` → **200**, `data: {content, page, size, hasNext}`. Solo propietario autenticado. Una tarjeta por atención con cuidados, orden por fecha del cuidado más reciente y UUID de atención, ambos descendentes. Cada fila incluye `attentionId`, `animalId`, `animalName`, `veterinarianId`, `vetName`, `title`, `attentionDate`, `careCreatedAt` y `summary`. Para «Ver todas» usar, por ejemplo, `size=20` y avanzar mientras `hasNext`. Si cambian los datos durante la paginación, refrescar desde página 0 y evitar repetir UUID en pantalla. |
+
+Los nombres de tratamientos y vacunas tienen hasta 150 caracteres. La descripción de tratamiento y el
+nombre de vacuna son obligatorios, y las fechas de aplicación no pueden ser futuras. Las observaciones
+opcionales y el contenido de cada cuidado admiten hasta 4000 caracteres. Omitir lo opcional o enviar
+`null`, y rechazar cadenas vacías o en blanco cuando se suministra un valor. Guardar cada campo por separado.
+
+GANADERO propietario y VETERINARIO con vínculo activo pueden leer detalle, historial y cuidados. Las
+modificaciones sobre una atención existente exigen **autor original y vínculo activo**. La autorización
+se aplica en el servidor. Los cuidados independientes aparecen en la nueva lista clínica, sin cambiar la
+bandeja ni las notificaciones del flujo clásico.
+
+Desde una visita utilizar el UUID real de la cita/control en `visitId` del POST, junto al mismo `animalId`.
+Solo el veterinario asignado, con vínculo activo, puede registrar sobre una cita `PROGRAMADA`. Una creación
+exitosa cambia la cita a `COMPLETADA` en la misma transacción. Un animal distinto da 400, un veterinario
+ajeno da 403, una visita inexistente da 404 y una cita cancelada o con atención previa da 409
+(`INVALID_STATE_TRANSITION` o `ATTENTION_ALREADY_EXISTS`). Una atención sin visita no cambia agenda.
+
+Si se pierde la respuesta de un POST, volver a consultar antes de otro envío. La unicidad por cita
+evita una segunda atención asociada. Los POST independientes siguen admitiendo registros distintos
+para el mismo animal y no tienen clave de idempotencia. El frontend conserva el bloqueo ante guardado
+incierto y jamás debe reenviar automáticamente una escritura clínica.
+
 ### Próximas visitas del GANADERO
 
 `GET /api/v1/visits/upcoming` exige `Authorization: Bearer <accessToken>` y cuenta GANADERO

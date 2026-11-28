@@ -46,6 +46,7 @@ public class CareService {
     }
 
     public record TreatmentInput(
+            @Size(max = 150) String name,
             @NotBlank(message = "obligatorio") String description,
             @NotNull(message = "obligatorio") @PastOrPresent(message = "no puede ser futura")
             LocalDate appliedDate) {
@@ -55,7 +56,11 @@ public class CareService {
             @NotBlank(message = "obligatorio")
             @Size(max = 150, message = "máximo 150 caracteres") String name,
             @NotNull(message = "obligatorio") @PastOrPresent(message = "no puede ser futura")
-            LocalDate appliedDate) {
+            LocalDate appliedDate,
+            @Size(max = 4000) String observations) {
+    }
+
+    public record CareItemInput(@NotBlank @Size(max = 4000) String content) {
     }
 
     // ------------------------------------------------------------ scheduling
@@ -115,7 +120,7 @@ public class CareService {
     public CareRecord registerAttention(UUID veterinarianId, UUID animalId, UUID visitId, String title,
                                         String description, LocalDate attentionDate,
                                         List<TreatmentInput> treatments, List<VaccinationInput> vaccinations,
-                                        String instructions) {
+                                        String instructions, List<CareItemInput> careItems) {
         Animal animal = requireAuthorizedAnimal(veterinarianId, animalId);
 
         VeterinaryAppointment visit = null;
@@ -142,17 +147,21 @@ public class CareService {
         CareRecord record = CareRecord.register(animal.getId(), animal.getOwnerId(), veterinarianId,
                 visit == null ? null : visit.getId(), title, description, attentionDate, Instant.now());
         if (treatments != null) {
-            treatments.forEach(input -> record.addTreatment(input.description(), input.appliedDate()));
+            treatments.forEach(input -> record.addTreatment(input.name(), input.description(), input.appliedDate()));
         }
         if (vaccinations != null) {
-            vaccinations.forEach(input -> record.addVaccination(input.name(), input.appliedDate()));
+            vaccinations.forEach(input -> record.addVaccination(input.name(), input.appliedDate(), input.observations()));
         }
 
         boolean hasInstructions = instructions != null && !instructions.isBlank();
         if (hasInstructions) {
             record.registerInstructions(instructions, veterinarianId, Instant.now());
         }
+        Instant now = Instant.now();
+        var newItems = careItems == null ? List.<CareRecordRepository.CareItem>of() : careItems.stream()
+                .map(input -> newCareItem(record.getId(), veterinarianId, input.content(), now)).toList();
         records.save(record);
+        newItems.forEach(records::insertCareItem);
 
         if (visit != null) {
             // Registering the attention is what turns the scheduled visit into a performed one (US09).
@@ -170,16 +179,16 @@ public class CareService {
     }
 
     @Transactional
-    public CareRecord addTreatment(UUID veterinarianId, UUID attentionId, String description, LocalDate date) {
+    public CareRecord addTreatment(UUID veterinarianId, UUID attentionId, String name, String description, LocalDate date) {
         CareRecord record = requireAuthorAndActiveLink(veterinarianId, attentionId);
-        record.addTreatment(description, date);
+        record.addTreatment(name, description, date);
         return records.save(record);
     }
 
     @Transactional
-    public CareRecord addVaccination(UUID veterinarianId, UUID attentionId, String name, LocalDate date) {
+    public CareRecord addVaccination(UUID veterinarianId, UUID attentionId, String name, LocalDate date, String observations) {
         CareRecord record = requireAuthorAndActiveLink(veterinarianId, attentionId);
-        record.addVaccination(name, date);
+        record.addVaccination(name, date, observations);
         return records.save(record);
     }
 
@@ -205,6 +214,30 @@ public class CareService {
         return record;
     }
 
+    @Transactional
+    public CareRecordRepository.CareItem addCareItem(UUID veterinarianId, UUID attentionId, String content) {
+        requireAuthorAndActiveLink(veterinarianId, attentionId);
+        var item = newCareItem(attentionId, veterinarianId, content, Instant.now());
+        records.insertCareItem(item);
+        return item;
+    }
+
+    @Transactional
+    public CareRecord editAttention(UUID veterinarianId, UUID attentionId, long expectedVersion,
+                                    String title, String description, LocalDate attentionDate) {
+        CareRecord record = requireAuthorAndActiveLink(veterinarianId, attentionId);
+        var snapshot = record.edit(expectedVersion, title, description, attentionDate, veterinarianId, Instant.now());
+        records.saveEditSnapshot(snapshot);
+        return records.save(record);
+    }
+
+    private CareRecordRepository.CareItem newCareItem(UUID attentionId, UUID authorId, String content, Instant now) {
+        if (content == null || content.isBlank() || content.length() > 4000) {
+            throw DomainException.badRequest("VALIDATION_ERROR", "El contenido del cuidado debe tener de 1 a 4000 caracteres");
+        }
+        return new CareRecordRepository.CareItem(UUID.randomUUID(), attentionId, content.trim(), authorId, now);
+    }
+
     // -------------------------------------------------------------- helpers
 
     private Animal requireAuthorizedAnimal(UUID veterinarianId, UUID animalId) {
@@ -222,7 +255,7 @@ public class CareService {
     }
 
     private CareRecord requireAuthorAndActiveLink(UUID veterinarianId, UUID attentionId) {
-        CareRecord record = records.findById(attentionId)
+        CareRecord record = records.findByIdForUpdate(attentionId)
                 .orElseThrow(() -> DomainException.notFound("Atención no encontrada"));
         if (!record.isAuthoredBy(veterinarianId)) {
             throw DomainException.forbidden("Solo el veterinario que registró la atención puede modificarla");

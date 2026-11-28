@@ -2,6 +2,7 @@ package com.anitec.backend;
 
 import com.anitec.backend.identity.domain.AccountRepository;
 import com.anitec.backend.care.domain.CareRecord;
+import com.anitec.backend.care.application.CareService;
 import com.anitec.backend.care.domain.CareRecordRepository;
 import com.anitec.backend.shared.domain.DomainException;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -58,6 +59,7 @@ class VeterinaryCareRegressionTests {
     @Autowired AccountRepository accounts;
     @Autowired JdbcTemplate jdbc;
     @Autowired CareRecordRepository records;
+    @Autowired CareService careService;
     @Autowired PlatformTransactionManager transactions;
     private final HttpClient http = HttpClient.newHttpClient();
 
@@ -471,5 +473,181 @@ class VeterinaryCareRegressionTests {
         assertThat(jdbc.queryForObject("SELECT count(*) FROM care_treatments WHERE care_record_id=?",
                 Long.class, duplicate.getId())).isZero();
         assertThat(visitStatus(visit)).isEqualTo("COMPLETADA");
+    }
+
+    @Test
+    void extendedComponentsRoundTripAndLegacyInstructionsKeepTheirContract() {
+        var scenario = scenario();
+        String date = LocalDate.now(ZoneOffset.UTC).minusDays(1).toString();
+        var payload = attention(scenario, null);
+        payload.put("treatments", List.of(
+                Map.of("name", "Wound check", "description", "Cleaned the wound", "appliedDate", date),
+                Map.of("description", "Legacy treatment", "appliedDate", date)));
+        payload.put("vaccinations", List.of(
+                Map.of("name", "Vaccine A", "appliedDate", date, "observations", "Observe appetite"),
+                Map.of("name", "Vaccine B", "appliedDate", date)));
+        payload.put("instructions", "Legacy first version");
+        payload.put("careItems", List.of(Map.of("content", "Check water daily"), Map.of("content", "Rest")));
+        String id = createdId(call("POST", "/attentions", payload, scenario.vet));
+        String path = "/attentions/" + id;
+        assertThat(call("POST", path + "/treatments",
+                Map.of("name", "Recheck", "description", "Follow-up", "appliedDate", date), scenario.vet).status()).isEqualTo(200);
+        assertThat(call("POST", path + "/vaccinations",
+                Map.of("name", "Booster", "appliedDate", date, "observations", "Follow-up dose"), scenario.vet).status()).isEqualTo(200);
+        var appended = call("POST", path + "/care-items", Map.of("content", "Inspect the wound"), scenario.vet);
+        assertThat(appended.status()).isEqualTo(201);
+        assertThat(appended.data().path("id").asText()).isNotBlank();
+        assertThat(appended.data().path("attentionId").asText()).isEqualTo(id);
+        assertThat(appended.data().path("authorId").asText()).isNotBlank();
+
+        var update = call("PUT", path + "/instructions", Map.of("content", "Legacy current"), scenario.vet);
+        assertThat(update.status()).isEqualTo(200);
+        assertThat(call("GET", path + "/instructions", null, scenario.farmer).data().path("content").asText())
+                .isEqualTo("Legacy current");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM care_instruction_versions WHERE care_record_id=?",
+                Long.class, UUID.fromString(id))).isEqualTo(2);
+        for (User reader : List.of(scenario.farmer, scenario.vet)) {
+            var result = call("GET", path, null, reader);
+            assertThat(result.status()).isEqualTo(200);
+            assertThat(result.data().path("treatments")).hasSize(3).anySatisfy(row -> {
+                assertThat(row.path("description").asText()).isEqualTo("Cleaned the wound");
+                assertThat(row.path("name").asText()).isEqualTo("Wound check");
+                assertThat(row.path("date").asText()).isEqualTo(date);
+            }).anySatisfy(row -> {
+                assertThat(row.path("description").asText()).isEqualTo("Legacy treatment");
+                assertThat(row.path("name").isNull() || row.path("name").isMissingNode()).isTrue();
+            });
+            assertThat(result.data().path("vaccinations")).hasSize(3).anySatisfy(row ->
+                    assertThat(row.path("observations").asText()).isEqualTo("Observe appetite"));
+            var cares = call("GET", path + "/care-items", null, reader);
+            assertThat(cares.status()).isEqualTo(200);
+            assertThat(cares.data()).extracting(row -> row.path("content").asText())
+                    .containsExactlyInAnyOrder("Check water daily", "Rest", "Inspect the wound", "Legacy current");
+            assertThat(cares.data()).allSatisfy(row -> assertThat(row.path("createdAt").asText()).isNotBlank());
+        }
+        assertThat(call("POST", path + "/care-items", Map.of("content", "Forbidden"), scenario.farmer).status()).isEqualTo(403);
+        var outsider = user("GANADERO");
+        assertThat(call("GET", path + "/care-items", null, outsider).status()).isEqualTo(403);
+        var anotherVet = user("VETERINARIO");
+        link(scenario.farmer, anotherVet);
+        assertThat(call("POST", path + "/care-items", Map.of("content", "Forbidden"), anotherVet).status()).isEqualTo(403);
+        revoke(scenario);
+        assertThat(call("GET", path + "/care-items", null, scenario.vet).status()).isEqualTo(403);
+        assertThat(call("POST", path + "/care-items", Map.of("content", "Forbidden"), scenario.vet).status()).isEqualTo(403);
+        assertThat(call("GET", path + "/care-items", null, scenario.farmer).data()).hasSize(4);
+    }
+
+    @Test
+    void generalEditRejectsOtherAccountsAndStaleVersionsAndAuditsPreviousData() throws Exception {
+        var scenario = scenario();
+        String id = attentionId(scenario, visit(scenario));
+        String path = "/attentions/" + id;
+        createdId(call("POST", path + "/care-items", Map.of("content", "Preserve this care"), scenario.vet));
+        var original = call("GET", path, null, scenario.farmer).data();
+        var changes = Map.of("expectedVersion", 0, "title", "Edited title", "description", "Edited description",
+                "attentionDate", LocalDate.now(ZoneOffset.UTC).minusDays(2).toString());
+        var otherVet = user("VETERINARIO");
+        link(scenario.farmer, otherVet);
+        assertThat(call("PUT", path, changes, otherVet).status()).isEqualTo(403);
+        assertThat(call("PUT", path, changes, scenario.farmer).status()).isEqualTo(403);
+        var responses = simultaneously(index -> call("PUT", path, changes, scenario.vet));
+        assertThat(responses).extracting(Response::status).containsExactlyInAnyOrder(200, 409);
+        assertThat(responses.stream().filter(r -> r.status() == 409).findFirst().orElseThrow()
+                .body().path("errorCode").asText()).isEqualTo("ATTENTION_VERSION_CONFLICT");
+        var updated = call("GET", path, null, scenario.farmer).data();
+        assertThat(updated.path("version").asLong()).isEqualTo(1);
+        assertThat(updated.path("title").asText()).isEqualTo("Edited title");
+        assertThat(updated.path("animalId")).isEqualTo(original.path("animalId"));
+        assertThat(updated.path("veterinarianId")).isEqualTo(original.path("veterinarianId"));
+        assertThat(call("GET", path + "/care-items", null, scenario.farmer).data()).hasSize(1);
+        assertThat(jdbc.queryForObject("SELECT title FROM care_record_edit_history WHERE care_record_id=? AND version=0",
+                String.class, UUID.fromString(id))).isEqualTo(original.path("title").asText());
+        revoke(scenario);
+        assertThat(call("PUT", path, changes, scenario.vet).status()).isEqualTo(403);
+    }
+
+    @Test
+    void recentCareGroupsByAttentionPaginatesAndNeverIncludesOtherOwners() {
+        var scenario = scenario();
+        String first = attentionId(scenario, null);
+        String second = attentionId(scenario, null);
+        attentionId(scenario, null); // No instructions: never listed.
+        createdId(call("POST", "/attentions/" + first + "/care-items", Map.of("content", "First care"), scenario.vet));
+        assertThat(call("POST", "/attentions/" + second + "/instructions",
+                Map.of("content", "Legacy care"), scenario.vet).status()).isEqualTo(201);
+        createdId(call("POST", "/attentions/" + first + "/care-items", Map.of("content", "Latest care"), scenario.vet));
+        var stranger = scenario();
+        var unrelated = attentionId(stranger, null);
+        createdId(call("POST", "/attentions/" + unrelated + "/care-items", Map.of("content", "Unrelated"), stranger.vet));
+        var page = call("GET", "/attentions/recent-care?size=1", null, scenario.farmer);
+        assertThat(page.status()).isEqualTo(200);
+        assertThat(page.data().path("hasNext").asBoolean()).isTrue();
+        assertThat(page.data().path("content")).hasSize(1);
+        assertThat(page.data().at("/content/0/attentionId").asText()).isEqualTo(first);
+        assertThat(page.data().at("/content/0/summary").asText()).isEqualTo("Latest care");
+        assertThat(page.data().at("/content/0/animalName").asText()).isEqualTo("Clinical test animal");
+        var next = call("GET", "/attentions/recent-care?page=1&size=1", null, scenario.farmer);
+        assertThat(next.data().at("/content/0/attentionId").asText()).isEqualTo(second);
+        assertThat(next.data().path("hasNext").asBoolean()).isFalse();
+        assertThat(call("GET", "/attentions/recent-care?size=51", null, scenario.farmer).status()).isEqualTo(400);
+        assertThat(call("GET", "/attentions/recent-care", null, scenario.vet).status()).isEqualTo(403);
+
+        assertThat(call("PUT", "/attentions/" + second + "/instructions",
+                Map.of("content", "Tied current care"), scenario.vet).status()).isEqualTo(200);
+        jdbc.update("""
+                UPDATE care_instruction_versions
+                SET id = CASE WHEN content = 'Legacy care'
+                         THEN '7fffffff-0000-4000-8000-000000000001'::uuid
+                         ELSE '80000000-0000-4000-8000-000000000001'::uuid END,
+                    created_at = '2020-01-01 00:00:00+00'::timestamptz
+                WHERE care_record_id = ?
+                """, UUID.fromString(second));
+        var legacy = call("GET", "/attentions/" + second + "/instructions", null, scenario.farmer);
+        var tiedPage = call("GET", "/attentions/recent-care?page=1&size=1", null, scenario.farmer);
+        assertThat(legacy.data().path("content").asText()).isEqualTo("Tied current care");
+        assertThat(tiedPage.data().at("/content/0/summary")).isEqualTo(legacy.data().path("content"));
+    }
+
+    @Test
+    void invalidEmbeddedCareLeavesVisitAndOtherClinicalComponentsUnchanged() {
+        var scenario = scenario();
+        String visit = visit(scenario);
+        var payload = attention(scenario, visit);
+        String date = LocalDate.now(ZoneOffset.UTC).minusDays(1).toString();
+        payload.put("treatments", List.of(Map.of("name", "Wound check", "description", "Cleaned", "appliedDate", date)));
+        payload.put("vaccinations", List.of(Map.of("name", "Vaccine", "appliedDate", date)));
+        payload.put("careItems", List.of(Map.of("content", "Valid care"), Map.of("content", " ")));
+        assertThat(call("POST", "/attentions", payload, scenario.vet).status()).isEqualTo(400);
+        assertThat(animalAttentionCount(scenario)).isZero();
+        assertThat(visitStatus(visit)).isEqualTo("PROGRAMADA");
+    }
+
+    @Test
+    void transactionRollbackRevertsVisitAttentionAndAllEmbeddedComponents() {
+        var scenario = scenario();
+        UUID visitId = UUID.fromString(visit(scenario));
+        UUID animalId = UUID.fromString(scenario.animalId);
+        UUID vetId = accounts.findByEmail(scenario.vet.email).orElseThrow().getId();
+        LocalDate date = LocalDate.now(ZoneOffset.UTC).minusDays(1);
+        UUID attentionId = new TransactionTemplate(transactions).execute(status -> {
+            var saved = careService.registerAttention(vetId, animalId, visitId, "Transactional test",
+                    "No record may survive rollback", date,
+                    List.of(new CareService.TreatmentInput("Wound check", "Cleaned", date)),
+                    List.of(new CareService.VaccinationInput("Vaccine", date, "Observation")),
+                    "Legacy care", List.of(new CareService.CareItemInput("Independent care")));
+            UUID id = saved.getId();
+            for (String table : List.of("care_treatments", "care_vaccinations", "care_instruction_versions", "care_items")) {
+                assertThat(jdbc.queryForObject("SELECT count(*) FROM " + table + " WHERE care_record_id=?",
+                        Long.class, id)).isEqualTo(1);
+            }
+            status.setRollbackOnly();
+            return id;
+        });
+        assertThat(animalAttentionCount(scenario)).isZero();
+        assertThat(visitStatus(visitId.toString())).isEqualTo("PROGRAMADA");
+        for (String table : List.of("care_treatments", "care_vaccinations", "care_instruction_versions", "care_items")) {
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM " + table + " WHERE care_record_id=?",
+                    Long.class, attentionId)).isZero();
+        }
     }
 }
