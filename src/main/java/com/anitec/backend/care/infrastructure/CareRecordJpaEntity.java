@@ -63,6 +63,9 @@ public class CareRecordJpaEntity {
     @Column(name = "created_at", nullable = false)
     private OffsetDateTime createdAt;
 
+    @Column(nullable = false)
+    private long version;
+
     @ElementCollection(fetch = FetchType.EAGER)
     @CollectionTable(name = "care_treatments", joinColumns = @JoinColumn(name = "care_record_id"))
     private Set<TreatmentRow> treatments = new LinkedHashSet<>();
@@ -87,6 +90,9 @@ public class CareRecordJpaEntity {
 
         @Column(nullable = false)
         private String description;
+
+        @Column(length = 150)
+        private String name;
 
         @Column(name = "applied_date", nullable = false)
         private LocalDate appliedDate;
@@ -113,6 +119,8 @@ public class CareRecordJpaEntity {
 
         @Column(nullable = false, length = 150)
         private String name;
+
+        private String observations;
 
         @Column(name = "applied_date", nullable = false)
         private LocalDate appliedDate;
@@ -168,12 +176,14 @@ public class CareRecordJpaEntity {
         entity.setDescription(record.getDescription());
         entity.setAttentionDate(record.getAttentionDate());
         entity.setCreatedAt(AppointmentJpaEntity.toJdbc(record.getRegisteredAt()));
+        entity.setVersion(record.getVersion());
 
         Set<TreatmentRow> treatmentRows = new LinkedHashSet<>();
         for (CareRecord.CareTreatment treatment : record.getTreatments()) {
             TreatmentRow row = new TreatmentRow();
             row.setId(treatment.getId());
             row.setDescription(treatment.getDescription());
+            row.setName(treatment.getName());
             row.setAppliedDate(treatment.getAppliedDate());
             treatmentRows.add(row);
         }
@@ -184,6 +194,7 @@ public class CareRecordJpaEntity {
             VaccinationRow row = new VaccinationRow();
             row.setId(vaccination.getId());
             row.setName(vaccination.getName());
+            row.setObservations(vaccination.getObservations());
             row.setAppliedDate(vaccination.getAppliedDate());
             vaccinationRows.add(row);
         }
@@ -204,13 +215,13 @@ public class CareRecordJpaEntity {
 
     public CareRecord toDomain() {
         List<CareRecord.CareTreatment> treatmentList = treatments.stream()
-                .map(row -> CareRecord.CareTreatment.restore(row.getId(), row.getDescription(),
+                .map(row -> CareRecord.CareTreatment.restore(row.getId(), row.getName(), row.getDescription(),
                         row.getAppliedDate()))
                 .sorted(java.util.Comparator.comparing(CareRecord.CareTreatment::getId))
                 .toList();
         List<CareRecord.CareVaccination> vaccinationList = vaccinations.stream()
                 .map(row -> CareRecord.CareVaccination.restore(row.getId(), row.getName(),
-                        row.getAppliedDate()))
+                        row.getAppliedDate(), row.getObservations()))
                 .sorted(java.util.Comparator.comparing(CareRecord.CareVaccination::getId))
                 .toList();
         List<CareRecord.CareInstructionVersion> instructionList = instructionVersions.stream()
@@ -222,6 +233,6 @@ public class CareRecordJpaEntity {
         return CareRecord.restore(id, animalId, ownerId, veterinarianId, appointmentId, title,
                 description, attentionDate, AppointmentJpaEntity.toInstant(createdAt),
                 new ArrayList<>(treatmentList), new ArrayList<>(vaccinationList),
-                new ArrayList<>(instructionList));
+                new ArrayList<>(instructionList), version);
     }
 }

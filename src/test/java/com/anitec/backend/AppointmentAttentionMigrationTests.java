@@ -123,4 +123,28 @@ class AppointmentAttentionMigrationTests {
     void cancelledWithAttentionStopsMigrationWithoutAlteringHistory() {
         assertBlockedWithoutChangingRows("CANCELADA", 1, "APPOINTMENT_ATTENTION_STATE_CONFLICT");
     }
+
+    @Test
+    void veterinaryCareV19ExpandsPreexistingRecordsWithoutChangingValues() {
+        var db = database();
+        flyway(db, "18").migrate();
+        var jdbc = new JdbcTemplate(db);
+        UUID record = attention(jdbc, null);
+        UUID author = UUID.randomUUID();
+        jdbc.update("INSERT INTO care_treatments(care_record_id,description,applied_date) VALUES (?,'Old description',CURRENT_DATE)", record);
+        jdbc.update("INSERT INTO care_vaccinations(care_record_id,name,applied_date) VALUES (?,'Old vaccine',CURRENT_DATE)", record);
+        jdbc.update("INSERT INTO care_instruction_versions(care_record_id,content,author_id) VALUES (?,'Old first',?)", record, author);
+        jdbc.update("INSERT INTO care_instruction_versions(care_record_id,content,author_id) VALUES (?,'Old latest',?)", record, author);
+
+        assertThat(flyway(db, "19").migrate().migrationsExecuted).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT version FROM care_records WHERE id=?", Long.class, record)).isZero();
+        assertThat(jdbc.queryForObject("SELECT description FROM care_treatments WHERE care_record_id=? AND name IS NULL",
+                String.class, record)).isEqualTo("Old description");
+        assertThat(jdbc.queryForObject("SELECT name FROM care_vaccinations WHERE care_record_id=? AND observations IS NULL",
+                String.class, record)).isEqualTo("Old vaccine");
+        assertThat(jdbc.queryForList("SELECT content FROM care_instruction_versions WHERE care_record_id=?",
+                String.class, record)).containsExactlyInAnyOrder("Old first", "Old latest");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM care_items WHERE care_record_id=?", Long.class, record)).isZero();
+        assertThat(flyway(db, "19").migrate().migrationsExecuted).isZero();
+    }
 }

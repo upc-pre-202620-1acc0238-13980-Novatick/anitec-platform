@@ -12,6 +12,12 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.Min;
+import org.springframework.web.bind.annotation.RequestParam;
+import com.anitec.backend.shared.domain.DomainException;
+import com.anitec.backend.care.application.CareService.CareItemInput;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.PastOrPresent;
 import jakarta.validation.constraints.Size;
@@ -60,10 +66,12 @@ public class CareRecordController {
             @PastOrPresent(message = "no puede ser futura") LocalDate attentionDate,
             List<@NotNull(message = "no se permiten elementos nulos") @Valid TreatmentInput> treatments,
             List<@NotNull(message = "no se permiten elementos nulos") @Valid VaccinationInput> vaccinations,
-            String instructions) {
+            String instructions,
+            @Size(max = 50) List<@NotNull @Valid CareItemInput> careItems) {
     }
 
     public record TreatmentRequest(
+            @Size(max = 150) String name,
             @NotBlank(message = "obligatorio") String description,
             @NotNull(message = "obligatorio") @PastOrPresent(message = "no puede ser futura")
             LocalDate appliedDate) {
@@ -73,7 +81,15 @@ public class CareRecordController {
             @NotBlank(message = "obligatorio")
             @Size(max = 150, message = "máximo 150 caracteres") String name,
             @NotNull(message = "obligatorio") @PastOrPresent(message = "no puede ser futura")
-            LocalDate appliedDate) {
+            LocalDate appliedDate,
+            @Size(max = 4000) String observations) {
+    }
+
+    public record AttentionEditRequest(
+            @NotNull @Min(0) Long expectedVersion,
+            @NotBlank @Size(max = 150) String title,
+            @NotBlank String description,
+            @NotNull @PastOrPresent LocalDate attentionDate) {
     }
 
     public record InstructionsRequest(@NotBlank(message = "obligatorio") String content) {
@@ -106,7 +122,7 @@ public class CareRecordController {
         requireVeterinarian();
         var record = careService.registerAttention(CurrentUser.id(), request.animalId(), request.visitId(),
                 request.title(), request.description(), request.attentionDate(),
-                request.treatments(), request.vaccinations(), request.instructions());
+                request.treatments(), request.vaccinations(), request.instructions(), request.careItems());
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(ApiResponse.ok("Atención registrada", careQueries.getAttention(record.getId())));
     }
@@ -123,7 +139,7 @@ public class CareRecordController {
     public ResponseEntity<ApiResponse<Void>> addTreatment(
             @PathVariable UUID attentionId, @Valid @RequestBody TreatmentRequest request) {
         requireVeterinarian();
-        careService.addTreatment(CurrentUser.id(), attentionId, request.description(), request.appliedDate());
+        careService.addTreatment(CurrentUser.id(), attentionId, request.name(), request.description(), request.appliedDate());
         return ResponseEntity.ok(ApiResponse.ok("Tratamiento registrado"));
     }
 
@@ -132,7 +148,7 @@ public class CareRecordController {
     public ResponseEntity<ApiResponse<Void>> addVaccination(
             @PathVariable UUID attentionId, @Valid @RequestBody VaccinationRequest request) {
         requireVeterinarian();
-        careService.addVaccination(CurrentUser.id(), attentionId, request.name(), request.appliedDate());
+        careService.addVaccination(CurrentUser.id(), attentionId, request.name(), request.appliedDate(), request.observations());
         return ResponseEntity.ok(ApiResponse.ok("Vacunación registrada"));
     }
 
@@ -167,6 +183,44 @@ public class CareRecordController {
             return ResponseEntity.ok(ApiResponse.ok("No hay indicaciones registradas", null));
         }
         return ResponseEntity.ok(ApiResponse.ok(view));
+    }
+
+    @PutMapping("/{attentionId}")
+    @Operation(summary = "Editar los datos generales de una atención propia con control de versión")
+    public ResponseEntity<ApiResponse<CareQueries.AttentionDetail>> edit(
+            @PathVariable UUID attentionId, @Valid @RequestBody AttentionEditRequest request) {
+        requireVeterinarian();
+        var updated = careService.editAttention(CurrentUser.id(), attentionId, request.expectedVersion(),
+                request.title(), request.description(), request.attentionDate());
+        return ResponseEntity.ok(ApiResponse.ok(careQueries.attentionDetail(updated)));
+    }
+
+    @PostMapping("/{attentionId}/care-items")
+    @Operation(summary = "Añadir un cuidado independiente a una atención propia")
+    public ResponseEntity<ApiResponse<CareQueries.CareItemView>> addCareItem(
+            @PathVariable UUID attentionId, @Valid @RequestBody CareItemInput input) {
+        requireVeterinarian();
+        var item = careService.addCareItem(CurrentUser.id(), attentionId, input.content());
+        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.ok(careQueries.careItem(item)));
+    }
+
+    @GetMapping("/{attentionId}/care-items")
+    @Operation(summary = "Consultar los cuidados independientes y la indicación clásica vigente")
+    public ResponseEntity<ApiResponse<List<CareQueries.CareItemView>>> careItems(
+            @PathVariable UUID attentionId) {
+        var record = careQueries.requireAttentionInScope(attentionId, scope());
+        return ResponseEntity.ok(ApiResponse.ok(careQueries.careItems(record)));
+    }
+
+    @GetMapping("/recent-care")
+    @Operation(summary = "Consultar atenciones con cuidados de los animales propios del ganadero")
+    public ResponseEntity<ApiResponse<CareQueries.RecentCarePage>> recentCare(
+            @Parameter(schema = @Schema(minimum = "0")) @RequestParam(defaultValue = "0") int page,
+            @Parameter(schema = @Schema(minimum = "1", maximum = "50")) @RequestParam(defaultValue = "3") int size) {
+        if (CurrentUser.role() != Role.GANADERO) {
+            throw DomainException.forbidden("Esta consulta es exclusiva del perfil ganadero");
+        }
+        return ResponseEntity.ok(ApiResponse.ok(careQueries.recentCare(CurrentUser.id(), page, size)));
     }
 
     private CareQueries.InstructionView instructionView(UUID attentionId) {

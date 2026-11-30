@@ -64,6 +64,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/v1/animals/capacity").hasRole("GANADERO")
                         .requestMatchers(HttpMethod.POST, "/api/v1/invitations").hasRole("GANADERO")
                         .requestMatchers(HttpMethod.DELETE, "/api/v1/vet-links/**").hasRole("GANADERO")
+                        .requestMatchers(HttpMethod.GET, "/api/v1/attentions/recent-care").hasRole("GANADERO")
                         // VETERINARIO write operations
                         .requestMatchers(HttpMethod.POST, "/api/v1/visits/**").hasRole("VETERINARIO")
                         .requestMatchers(HttpMethod.PATCH, "/api/v1/visits/**").hasRole("VETERINARIO")

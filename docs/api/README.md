@@ -58,7 +58,7 @@ Seguridad de consulta:
 - No tokens, ejemplos reales ni valores de claves en los artefactos.
 
 La especificación técnica mantiene origen relativo `/` para el equipo; la pública cambia solo el servidor
-por uno inerte. Se conservan las 50 operaciones de producto actuales, porque ninguna es una operación
+por uno inerte. Se muestran las operaciones de producto del contrato generado, sin ejecutar ninguna operación
 administrativa interna. Health y gestión operativa quedan fuera del contrato de producto, documentados
 en las guías de entorno. Preparar el sitio no lo publica ni modifica Swagger/Render existentes.
 

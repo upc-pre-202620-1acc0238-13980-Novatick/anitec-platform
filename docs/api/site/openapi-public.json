@@ -441,6 +441,34 @@
         "required" : [ "message", "success", "timestamp" ],
         "type" : "object"
       },
+      "ApiResponseCareItemView" : {
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/CareItemView"
+          },
+          "details" : {
+            "items" : {
+              "$ref" : "#/components/schemas/FieldError"
+            },
+            "type" : "array"
+          },
+          "errorCode" : {
+            "type" : "string"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "success" : {
+            "type" : "boolean"
+          },
+          "timestamp" : {
+            "format" : "date-time",
+            "type" : "string"
+          }
+        },
+        "required" : [ "message", "success", "timestamp" ],
+        "type" : "object"
+      },
       "ApiResponseCheckoutResult" : {
         "properties" : {
           "data" : {
@@ -701,6 +729,37 @@
           "data" : {
             "items" : {
               "$ref" : "#/components/schemas/AttentionDetail"
+            },
+            "type" : "array"
+          },
+          "details" : {
+            "items" : {
+              "$ref" : "#/components/schemas/FieldError"
+            },
+            "type" : "array"
+          },
+          "errorCode" : {
+            "type" : "string"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "success" : {
+            "type" : "boolean"
+          },
+          "timestamp" : {
+            "format" : "date-time",
+            "type" : "string"
+          }
+        },
+        "required" : [ "message", "success", "timestamp" ],
+        "type" : "object"
+      },
+      "ApiResponseListCareItemView" : {
+        "properties" : {
+          "data" : {
+            "items" : {
+              "$ref" : "#/components/schemas/CareItemView"
             },
             "type" : "array"
           },
@@ -1056,6 +1115,34 @@
         "required" : [ "message", "success", "timestamp" ],
         "type" : "object"
       },
+      "ApiResponseRecentCarePage" : {
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/RecentCarePage"
+          },
+          "details" : {
+            "items" : {
+              "$ref" : "#/components/schemas/FieldError"
+            },
+            "type" : "array"
+          },
+          "errorCode" : {
+            "type" : "string"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "success" : {
+            "type" : "boolean"
+          },
+          "timestamp" : {
+            "format" : "date-time",
+            "type" : "string"
+          }
+        },
+        "required" : [ "message", "success", "timestamp" ],
+        "type" : "object"
+      },
       "ApiResponseRegisterResult" : {
         "properties" : {
           "data" : {
@@ -1297,6 +1384,10 @@
             },
             "type" : "array"
           },
+          "version" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
           "vetName" : {
             "type" : "string"
           },
@@ -1305,6 +1396,29 @@
             "type" : "string"
           }
         },
+        "type" : "object"
+      },
+      "AttentionEditRequest" : {
+        "properties" : {
+          "attentionDate" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "description" : {
+            "type" : "string"
+          },
+          "expectedVersion" : {
+            "format" : "int64",
+            "minimum" : 0,
+            "type" : "integer"
+          },
+          "title" : {
+            "maxLength" : 150,
+            "minLength" : 0,
+            "type" : "string"
+          }
+        },
+        "required" : [ "attentionDate", "description", "expectedVersion", "title" ],
         "type" : "object"
       },
       "AttentionRequest" : {
@@ -1316,6 +1430,15 @@
           "attentionDate" : {
             "format" : "date",
             "type" : "string"
+          },
+          "careItems" : {
+            "items" : {
+              "$ref" : "#/components/schemas/CareItemInput"
+            },
+            "maxItems" : 50,
+            "minItems" : 0,
+            "nullable" : true,
+            "type" : "array"
           },
           "description" : {
             "type" : "string"
@@ -1390,6 +1513,49 @@
           },
           "vetId" : {
             "format" : "uuid",
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "CareItemInput" : {
+        "properties" : {
+          "content" : {
+            "maxLength" : 4000,
+            "minLength" : 0,
+            "type" : "string"
+          }
+        },
+        "required" : [ "content" ],
+        "type" : "object"
+      },
+      "CareItemView" : {
+        "properties" : {
+          "attentionId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "authorId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "authorName" : {
+            "nullable" : true,
+            "type" : "string"
+          },
+          "content" : {
+            "type" : "string"
+          },
+          "createdAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "source" : {
+            "enum" : [ "INDEPENDENT", "LEGACY" ],
             "type" : "string"
           }
         },
@@ -2024,6 +2190,66 @@
         "required" : [ "planId" ],
         "type" : "object"
       },
+      "RecentCarePage" : {
+        "properties" : {
+          "content" : {
+            "items" : {
+              "$ref" : "#/components/schemas/RecentCareView"
+            },
+            "type" : "array"
+          },
+          "hasNext" : {
+            "type" : "boolean"
+          },
+          "page" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "size" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "RecentCareView" : {
+        "properties" : {
+          "animalId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "animalName" : {
+            "nullable" : true,
+            "type" : "string"
+          },
+          "attentionDate" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "attentionId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "careCreatedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "summary" : {
+            "type" : "string"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "vetName" : {
+            "type" : "string"
+          },
+          "veterinarianId" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
       "RefreshRequest" : {
         "properties" : {
           "operationId" : {
@@ -2268,6 +2494,12 @@
           },
           "description" : {
             "type" : "string"
+          },
+          "name" : {
+            "maxLength" : 150,
+            "minLength" : 0,
+            "nullable" : true,
+            "type" : "string"
           }
         },
         "required" : [ "appliedDate", "description" ],
@@ -2281,6 +2513,12 @@
           },
           "description" : {
             "type" : "string"
+          },
+          "name" : {
+            "maxLength" : 150,
+            "minLength" : 0,
+            "nullable" : true,
+            "type" : "string"
           }
         },
         "required" : [ "appliedDate", "description" ],
@@ -2293,6 +2531,14 @@
             "type" : "string"
           },
           "description" : {
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "name" : {
+            "nullable" : true,
             "type" : "string"
           }
         },
@@ -2346,6 +2592,12 @@
             "maxLength" : 150,
             "minLength" : 0,
             "type" : "string"
+          },
+          "observations" : {
+            "maxLength" : 4000,
+            "minLength" : 0,
+            "nullable" : true,
+            "type" : "string"
           }
         },
         "required" : [ "appliedDate", "name" ],
@@ -2361,6 +2613,12 @@
             "maxLength" : 150,
             "minLength" : 0,
             "type" : "string"
+          },
+          "observations" : {
+            "maxLength" : 4000,
+            "minLength" : 0,
+            "nullable" : true,
+            "type" : "string"
           }
         },
         "required" : [ "appliedDate", "name" ],
@@ -2372,7 +2630,15 @@
             "format" : "date",
             "type" : "string"
           },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
           "name" : {
+            "type" : "string"
+          },
+          "observations" : {
+            "nullable" : true,
             "type" : "string"
           }
         },
@@ -3786,6 +4052,109 @@
         "x-roles" : [ "VETERINARIO" ]
       }
     },
+    "/api/v1/attentions/recent-care" : {
+      "get" : {
+        "description" : "Autorización: GANADERO, con cuenta activa/verificada y sesión vigente. La lectura se limita al propietario o veterinario con vinculación activa; las escrituras clínicas requieren veterinario autorizado y autoría según la operación. ",
+        "operationId" : "get_api_v1_attentions_recent_care",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "page",
+          "required" : false,
+          "schema" : {
+            "minimum" : 0,
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "size",
+          "required" : false,
+          "schema" : {
+            "maximum" : 50,
+            "minimum" : 1,
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseRecentCarePage"
+                }
+              }
+            },
+            "description" : "Operación correcta"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "VALIDATION_ERROR: cuerpo/parámetros inválidos; ver details. Recuperación: RECOVERY_CODE_INVALID si el código no es utilizable."
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Credencial/sesión inválida o vencida: INVALID_CREDENTIALS, SESSION_INVALID o ACCESS_TOKEN_EXPIRED; login también puede informar EMAIL_NOT_VERIFIED o ACCOUNT_SUSPENDED"
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "FORBIDDEN por permisos o STAGING_ACCESS_DENIED por barrera de staging"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "NOT_FOUND: recurso referenciado inexistente"
+          },
+          "500" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "INTERNAL_ERROR: fallo inesperado sanitizado"
+          },
+          "503" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "AUTHENTICATION_UNAVAILABLE: no se pudo comprobar la sesión; las rutas de simulación también devuelven PAYMENTS_UNAVAILABLE si no están autorizadas"
+          }
+        },
+        "security" : [ {
+          "bearerAuth" : [ ]
+        } ],
+        "summary" : "Consultar atenciones con cuidados de los animales propios del ganadero",
+        "tags" : [ "Atenciones" ],
+        "x-module" : "care",
+        "x-roles" : [ "GANADERO" ]
+      }
+    },
     "/api/v1/attentions/{attentionId}" : {
       "get" : {
         "description" : "Autorización: GANADERO o VETERINARIO, con cuenta activa/verificada y sesión vigente. La lectura se limita al propietario o veterinario con vinculación activa; las escrituras clínicas requieren veterinario autorizado y autoría según la operación. ",
@@ -3878,6 +4247,344 @@
         "tags" : [ "Atenciones" ],
         "x-module" : "care",
         "x-roles" : [ "GANADERO", "VETERINARIO" ]
+      },
+      "put" : {
+        "description" : "Autorización: VETERINARIO, con cuenta activa/verificada y sesión vigente. La lectura se limita al propietario o veterinario con vinculación activa; las escrituras clínicas requieren veterinario autorizado y autoría según la operación. ",
+        "operationId" : "put_api_v1_attentions_attentionId",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "attentionId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AttentionEditRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseAttentionDetail"
+                }
+              }
+            },
+            "description" : "Operación correcta"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "VALIDATION_ERROR: cuerpo/parámetros inválidos; ver details. Recuperación: RECOVERY_CODE_INVALID si el código no es utilizable."
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Credencial/sesión inválida o vencida: INVALID_CREDENTIALS, SESSION_INVALID o ACCESS_TOKEN_EXPIRED; login también puede informar EMAIL_NOT_VERIFIED o ACCOUNT_SUSPENDED"
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "FORBIDDEN por permisos o STAGING_ACCESS_DENIED por barrera de staging"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "NOT_FOUND: recurso referenciado inexistente"
+          },
+          "409" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "ATTENTION_VERSION_CONFLICT: vuelva a consultar antes de actualizar."
+          },
+          "422" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Regla de negocio no satisfecha: elegibilidad, cupo, perfil, plan o transición. Consultar errorCode, no inferir datos privados."
+          },
+          "500" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "INTERNAL_ERROR: fallo inesperado sanitizado"
+          },
+          "503" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "AUTHENTICATION_UNAVAILABLE: no se pudo comprobar la sesión; las rutas de simulación también devuelven PAYMENTS_UNAVAILABLE si no están autorizadas"
+          }
+        },
+        "security" : [ {
+          "bearerAuth" : [ ]
+        } ],
+        "summary" : "Editar los datos generales de una atención propia con control de versión",
+        "tags" : [ "Atenciones" ],
+        "x-module" : "care",
+        "x-roles" : [ "VETERINARIO" ]
+      }
+    },
+    "/api/v1/attentions/{attentionId}/care-items" : {
+      "get" : {
+        "description" : "Autorización: GANADERO o VETERINARIO, con cuenta activa/verificada y sesión vigente. La lectura se limita al propietario o veterinario con vinculación activa; las escrituras clínicas requieren veterinario autorizado y autoría según la operación. ",
+        "operationId" : "get_api_v1_attentions_attentionId_care_items",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "attentionId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseListCareItemView"
+                }
+              }
+            },
+            "description" : "Operación correcta"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "VALIDATION_ERROR: cuerpo/parámetros inválidos; ver details. Recuperación: RECOVERY_CODE_INVALID si el código no es utilizable."
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Credencial/sesión inválida o vencida: INVALID_CREDENTIALS, SESSION_INVALID o ACCESS_TOKEN_EXPIRED; login también puede informar EMAIL_NOT_VERIFIED o ACCOUNT_SUSPENDED"
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "FORBIDDEN por permisos o STAGING_ACCESS_DENIED por barrera de staging"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "NOT_FOUND: recurso referenciado inexistente"
+          },
+          "500" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "INTERNAL_ERROR: fallo inesperado sanitizado"
+          },
+          "503" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "AUTHENTICATION_UNAVAILABLE: no se pudo comprobar la sesión; las rutas de simulación también devuelven PAYMENTS_UNAVAILABLE si no están autorizadas"
+          }
+        },
+        "security" : [ {
+          "bearerAuth" : [ ]
+        } ],
+        "summary" : "Consultar los cuidados independientes y la indicación clásica vigente",
+        "tags" : [ "Atenciones" ],
+        "x-module" : "care",
+        "x-roles" : [ "GANADERO", "VETERINARIO" ]
+      },
+      "post" : {
+        "description" : "Autorización: VETERINARIO, con cuenta activa/verificada y sesión vigente. La lectura se limita al propietario o veterinario con vinculación activa; las escrituras clínicas requieren veterinario autorizado y autoría según la operación. ",
+        "operationId" : "post_api_v1_attentions_attentionId_care_items",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "attentionId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CareItemInput"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseCareItemView"
+                }
+              }
+            },
+            "description" : "Recurso creado"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "VALIDATION_ERROR: cuerpo/parámetros inválidos; ver details. Recuperación: RECOVERY_CODE_INVALID si el código no es utilizable."
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Credencial/sesión inválida o vencida: INVALID_CREDENTIALS, SESSION_INVALID o ACCESS_TOKEN_EXPIRED; login también puede informar EMAIL_NOT_VERIFIED o ACCOUNT_SUSPENDED"
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "FORBIDDEN por permisos o STAGING_ACCESS_DENIED por barrera de staging"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "NOT_FOUND: recurso referenciado inexistente"
+          },
+          "409" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Conflicto de estado, integridad o concurrencia: INVALID_STATE_TRANSITION, ALREADY_EXISTS, INVALID_REFERENCE, CONCURRENT_UPDATE; en animales ANIMAL_VERSION_CONFLICT/DUPLICATE_ANIMAL_CODE; en clínica ATTENTION_REQUIRED/ATTENTION_ALREADY_EXISTS cuando corresponda."
+          },
+          "422" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Regla de negocio no satisfecha: elegibilidad, cupo, perfil, plan o transición. Consultar errorCode, no inferir datos privados."
+          },
+          "500" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "INTERNAL_ERROR: fallo inesperado sanitizado"
+          },
+          "503" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "AUTHENTICATION_UNAVAILABLE: no se pudo comprobar la sesión; las rutas de simulación también devuelven PAYMENTS_UNAVAILABLE si no están autorizadas"
+          }
+        },
+        "security" : [ {
+          "bearerAuth" : [ ]
+        } ],
+        "summary" : "Añadir un cuidado independiente a una atención propia",
+        "tags" : [ "Atenciones" ],
+        "x-module" : "care",
+        "x-roles" : [ "VETERINARIO" ]
       }
     },
     "/api/v1/attentions/{attentionId}/instructions" : {

@@ -37,26 +37,28 @@ public class CareRecord {
     @Getter
     public static class CareTreatment {
         private UUID id;
+        private String name;
         private String description;
         private LocalDate appliedDate;
 
         protected CareTreatment() {
         }
 
-        private CareTreatment(UUID id, String description, LocalDate appliedDate) {
+        private CareTreatment(UUID id, String name, String description, LocalDate appliedDate) {
             this.id = id;
+            this.name = name;
             this.description = description;
             this.appliedDate = appliedDate;
         }
 
-        public static CareTreatment create(String description, LocalDate appliedDate) {
+        public static CareTreatment create(String name, String description, LocalDate appliedDate) {
             requireNonBlank(description, "description");
             requireNotFuture(appliedDate, "date");
-            return new CareTreatment(UUID.randomUUID(), description.trim(), appliedDate);
+            return new CareTreatment(UUID.randomUUID(), optionalText(name, 150, "name"), description.trim(), appliedDate);
         }
 
-        public static CareTreatment restore(UUID id, String description, LocalDate appliedDate) {
-            return new CareTreatment(id, description, appliedDate);
+        public static CareTreatment restore(UUID id, String name, String description, LocalDate appliedDate) {
+            return new CareTreatment(id, name, description, appliedDate);
         }
     }
 
@@ -66,23 +68,26 @@ public class CareRecord {
         private String name;
         private LocalDate appliedDate;
 
+        private String observations;
+
         protected CareVaccination() {
         }
 
-        private CareVaccination(UUID id, String name, LocalDate appliedDate) {
+        private CareVaccination(UUID id, String name, LocalDate appliedDate, String observations) {
             this.id = id;
             this.name = name;
             this.appliedDate = appliedDate;
+            this.observations = observations;
         }
 
-        public static CareVaccination create(String name, LocalDate appliedDate) {
+        public static CareVaccination create(String name, LocalDate appliedDate, String observations) {
             requireNonBlank(name, "name");
             requireNotFuture(appliedDate, "date");
-            return new CareVaccination(UUID.randomUUID(), name.trim(), appliedDate);
+            return new CareVaccination(UUID.randomUUID(), name.trim(), appliedDate, optionalText(observations, 4000, "observations"));
         }
 
-        public static CareVaccination restore(UUID id, String name, LocalDate appliedDate) {
-            return new CareVaccination(id, name, appliedDate);
+        public static CareVaccination restore(UUID id, String name, LocalDate appliedDate, String observations) {
+            return new CareVaccination(id, name, appliedDate, observations);
         }
     }
 
@@ -124,6 +129,7 @@ public class CareRecord {
     private String description;
     private LocalDate attentionDate;
     private Instant registeredAt;
+    private long version;
 
     private List<CareTreatment> treatments = new ArrayList<>();
     private List<CareVaccination> vaccinations = new ArrayList<>();
@@ -157,7 +163,7 @@ public class CareRecord {
                                      UUID appointmentId, String title, String description,
                                      LocalDate attentionDate, Instant registeredAt,
                                      List<CareTreatment> treatments, List<CareVaccination> vaccinations,
-                                     List<CareInstructionVersion> instructionVersions) {
+                                     List<CareInstructionVersion> instructionVersions, long version) {
         CareRecord record = new CareRecord();
         record.id = id;
         record.animalId = animalId;
@@ -168,6 +174,7 @@ public class CareRecord {
         record.description = description;
         record.attentionDate = attentionDate;
         record.registeredAt = registeredAt;
+        record.version = version;
         record.treatments = treatments == null ? new ArrayList<>() : new ArrayList<>(treatments);
         record.vaccinations = vaccinations == null ? new ArrayList<>() : new ArrayList<>(vaccinations);
         record.instructionVersions = instructionVersions == null
@@ -176,11 +183,47 @@ public class CareRecord {
     }
 
     public void addTreatment(String description, LocalDate appliedDate) {
-        treatments.add(CareTreatment.create(description, appliedDate));
+        addTreatment(null, description, appliedDate);
     }
 
-    public void addVaccination(String name, LocalDate appliedDate) {
-        vaccinations.add(CareVaccination.create(name, appliedDate));
+    public void addTreatment(String name, String description, LocalDate appliedDate) {
+        treatments.add(CareTreatment.create(name, description, appliedDate));
+    }
+
+    public void addVaccination(String name, LocalDate appliedDate, String observations) {
+        vaccinations.add(CareVaccination.create(name, appliedDate, observations));
+    }
+
+    public record EditSnapshot(UUID attentionId, long version, String title, String description,
+                               LocalDate date, UUID editorId, Instant editedAt) {
+    }
+
+    public EditSnapshot edit(long expectedVersion, String title, String description, LocalDate date,
+                             UUID editor, Instant now) {
+        if (version != expectedVersion) {
+            throw DomainException.conflict("ATTENTION_VERSION_CONFLICT",
+                    "La atención cambió; vuelva a consultarla antes de editar");
+        }
+        requireNonBlank(title, "title");
+        requireNonBlank(description, "description");
+        if (title.length() > 150 || date == null) {
+            throw DomainException.badRequest("VALIDATION_ERROR", "Título o fecha inválidos");
+        }
+        requireNotFuture(date, "attentionDate");
+        var snapshot = new EditSnapshot(id, version, this.title, this.description, attentionDate, editor, now);
+        this.title = title.trim();
+        this.description = description;
+        this.attentionDate = date;
+        version++;
+        return snapshot;
+    }
+
+    private static String optionalText(String value, int maxLength, String field) {
+        if (value == null) return null;
+        if (value.isBlank() || value.length() > maxLength) {
+            throw DomainException.badRequest("VALIDATION_ERROR", field + ": contenido inválido");
+        }
+        return value.trim();
     }
 
     /** US19: creates the first instruction version. */
@@ -203,7 +246,8 @@ public class CareRecord {
 
     public java.util.Optional<CareInstructionVersion> currentInstructions() {
         return instructionVersions.stream()
-                .max(java.util.Comparator.comparing(CareInstructionVersion::getCreatedAt));
+                .max(java.util.Comparator.comparing(CareInstructionVersion::getCreatedAt)
+                        .thenComparing(version -> version.getId().toString()));
     }
 
     public boolean isAuthoredBy(UUID veterinarianId) {

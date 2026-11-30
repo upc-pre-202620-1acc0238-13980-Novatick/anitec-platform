@@ -11,6 +11,23 @@ public interface CareRecordRepository {
 
     Optional<CareRecord> findById(UUID careRecordId);
 
+    Optional<CareRecord> findByIdForUpdate(UUID careRecordId);
+
+    void saveEditSnapshot(CareRecord.EditSnapshot snapshot);
+
+    record CareItem(UUID id, UUID attentionId, String content, UUID authorId, java.time.Instant createdAt) {
+    }
+
+    void insertCareItem(CareItem item);
+
+    List<CareItem> findCareItems(UUID attentionId);
+
+    record RecentCare(UUID attentionId, UUID animalId, UUID veterinarianId, String title,
+                      java.time.LocalDate attentionDate, String content, java.time.Instant careCreatedAt) {
+    }
+
+    List<RecentCare> findRecentCareByOwner(UUID ownerId, long offset, int limit);
+
     boolean existsByAppointmentId(UUID appointmentId);
 
     List<CareRecord> findByAnimalIdOrderByAttentionDateDesc(UUID animalId);
