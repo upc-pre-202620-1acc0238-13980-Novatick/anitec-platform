@@ -16,9 +16,14 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.security.web.access.intercept.AuthorizationFilter;
+import org.springframework.web.servlet.handler.HandlerMappingIntrospector;
+import org.springframework.core.env.Profiles;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+import org.springframework.web.filter.CorsFilter;
+import org.springframework.core.env.Environment;
 
 import java.util.Arrays;
 import java.util.List;
@@ -41,16 +46,19 @@ public class SecurityConfig {
     }
 
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http, CorsConfigurationSource corsConfigurationSource)
+    public SecurityFilterChain securityFilterChain(HttpSecurity http, CorsConfigurationSource corsConfigurationSource,
+                                                   Environment environment, HandlerMappingIntrospector introspector)
             throws Exception {
         http
                 .csrf(AbstractHttpConfigurer::disable)
                 .cors(cors -> cors.configurationSource(corsConfigurationSource))
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/api/v1/auth/**", "/actuator/health", "/actuator/info",
-                                "/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**").permitAll()
-                        .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.GET, "/api-docs", "/api-docs/", "/swagger-ui/**",
+                                "/swagger-ui.html", "/v3/api-docs", "/v3/api-docs.yaml",
+                                "/v3/api-docs/swagger-config").permitAll()
+                        .requestMatchers("/api/v1/auth/**", "/actuator/health", "/actuator/info").permitAll()
+                        .requestMatchers("/api/v1/admin", "/api/v1/admin/**").denyAll()
                         // GANADERO write operations
                         .requestMatchers(HttpMethod.POST, "/api/v1/farms/**").hasRole("GANADERO")
                         .requestMatchers(HttpMethod.POST, "/api/v1/animals").hasRole("GANADERO")
@@ -61,6 +69,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/v1/animals/capacity").hasRole("GANADERO")
                         .requestMatchers(HttpMethod.POST, "/api/v1/invitations").hasRole("GANADERO")
                         .requestMatchers(HttpMethod.DELETE, "/api/v1/vet-links/**").hasRole("GANADERO")
+                        .requestMatchers(HttpMethod.GET, "/api/v1/attentions/recent-care").hasRole("GANADERO")
                         // VETERINARIO write operations
                         .requestMatchers(HttpMethod.POST, "/api/v1/visits/**").hasRole("VETERINARIO")
                         .requestMatchers(HttpMethod.PATCH, "/api/v1/visits/**").hasRole("VETERINARIO")
@@ -69,11 +78,17 @@ public class SecurityConfig {
                         .anyRequest().authenticated())
                 .exceptionHandling(ex -> ex
                         .authenticationEntryPoint((request, response, authException) ->
-                                writeError(response, 401, "No autenticado o sesión expirada", "INVALID_CREDENTIALS"))
+                                writeError(response, 401, "No autenticado o sesión expirada",
+                                        request.getAttribute("authenticationErrorCode") instanceof String code ? code : "INVALID_CREDENTIALS"))
                         .accessDeniedHandler((request, response, accessDeniedException) ->
                                 writeError(response, 403, "No tiene permisos para realizar esta operación", "FORBIDDEN")))
-                .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);
+                .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class)
+                // Before CORS too: preflight must not bypass the staging barrier.
+                .addFilterBefore(new StagingAccessGateFilter(environment, objectMapper), CorsFilter.class);
 
+        if (environment.acceptsProfiles(Profiles.of("academic"))) {
+            http.addFilterAfter(new AcademicRequestLimitFilter(introspector, objectMapper), AuthorizationFilter.class);
+        }
         return http.build();
     }
 

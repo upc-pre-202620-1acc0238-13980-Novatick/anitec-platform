@@ -60,8 +60,10 @@ public class AccountJpaEntity {
     @Column(nullable = false)
     private Account.Status status;
 
-    @Column(name = "verification_code", length = 6)
-    private String verificationCode;
+    @Column(name = "verification_verifier")
+    private byte[] verificationVerifier;
+    @Column(name = "verification_emission_id", nullable = false)
+    private UUID verificationEmissionId;
 
     @Column(name = "verification_expires_at")
     private OffsetDateTime verificationExpiresAt;
@@ -74,6 +76,11 @@ public class AccountJpaEntity {
 
     @Column(name = "verification_sent_at")
     private OffsetDateTime verificationSentAt;
+
+    @Column(name = "verification_window_started_at")
+    private OffsetDateTime verificationWindowStartedAt;
+    @Column(name = "verification_policy_migrated_at", nullable = false)
+    private OffsetDateTime verificationPolicyMigratedAt;
 
     @Column(name = "verified_at")
     private OffsetDateTime verifiedAt;
@@ -97,11 +104,14 @@ public class AccountJpaEntity {
         entity.setPhone(account.getPhone());
         entity.setRole(account.getRole());
         entity.setStatus(account.getStatus());
-        entity.setVerificationCode(account.getVerificationCode());
+        entity.setVerificationVerifier(account.getVerificationVerifier());
+        entity.setVerificationEmissionId(account.getVerificationEmissionId());
         entity.setVerificationExpiresAt(toJdbc(account.getVerificationExpiresAt()));
         entity.setVerificationAttempts(account.getVerificationAttempts());
         entity.setVerificationResends(account.getVerificationResends());
         entity.setVerificationSentAt(toJdbc(account.getVerificationSentAt()));
+        entity.setVerificationWindowStartedAt(toJdbc(account.getVerificationWindowStartedAt()));
+        entity.setVerificationPolicyMigratedAt(toJdbc(account.getVerificationPolicyMigratedAt()));
         entity.setVerifiedAt(toJdbc(account.getVerifiedAt()));
         entity.setCreatedAt(toJdbc(account.getCreatedAt()));
         entity.setUpdatedAt(toJdbc(account.getUpdatedAt()));
@@ -110,9 +120,10 @@ public class AccountJpaEntity {
 
     public Account toDomain() {
         return Account.restore(id, email, passwordHash, name, lastName, photoUrl, address, dni, phone,
-                role, status, verificationCode, toInstant(verificationExpiresAt), verificationAttempts,
+                role, status, verificationVerifier, verificationEmissionId, toInstant(verificationExpiresAt), verificationAttempts,
                 verificationResends, toInstant(verificationSentAt), toInstant(verifiedAt),
-                toInstant(createdAt), toInstant(updatedAt));
+                toInstant(createdAt), toInstant(updatedAt),
+                toInstant(verificationWindowStartedAt), toInstant(verificationPolicyMigratedAt));
     }
 
     static OffsetDateTime toJdbc(Instant instant) {

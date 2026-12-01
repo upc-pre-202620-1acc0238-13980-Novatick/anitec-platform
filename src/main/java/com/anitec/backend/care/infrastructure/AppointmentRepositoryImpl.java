@@ -32,10 +32,22 @@ public class AppointmentRepositoryImpl implements AppointmentRepository {
     }
 
     @Override
+    public Optional<VeterinaryAppointment> findByIdForUpdate(UUID appointmentId) {
+        return jpa.findByIdForUpdate(appointmentId).map(AppointmentJpaEntity::toDomain);
+    }
+
+    @Override
     public List<VeterinaryAppointment> findByVeterinarianAndRange(UUID veterinarianId, Instant from, Instant to) {
         return jpa.findByVeterinarianIdAndScheduledAtBetweenOrderByScheduledAtAsc(veterinarianId,
                         OffsetDateTime.ofInstant(from, ZoneOffset.UTC),
                         OffsetDateTime.ofInstant(to, ZoneOffset.UTC))
+                .stream().map(AppointmentJpaEntity::toDomain).toList();
+    }
+
+    @Override
+    public List<VeterinaryAppointment> findUpcomingByOwner(UUID ownerId, Instant now) {
+        return jpa.findByOwnerIdAndStatusAndScheduledAtAfterOrderByScheduledAtAscIdAsc(ownerId,
+                        VeterinaryAppointment.Status.PROGRAMADA, OffsetDateTime.ofInstant(now, ZoneOffset.UTC))
                 .stream().map(AppointmentJpaEntity::toDomain).toList();
     }
 }
