@@ -12,8 +12,10 @@ import org.hibernate.exception.ConstraintViolationException;
 import com.anitec.backend.shared.domain.DomainException;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 /** Infrastructure adapter for {@link CareRecordRepository}. */
 @Component
@@ -117,6 +119,14 @@ public class CareRecordRepositoryImpl implements CareRecordRepository {
     @Override
     public boolean existsByAppointmentId(UUID appointmentId) {
         return jpa.existsByAppointmentId(appointmentId);
+    }
+
+    @Override
+    public Map<UUID, UUID> findAttentionIdsByAppointments(UUID veterinarianId, List<UUID> appointmentIds) {
+        if (appointmentIds.isEmpty()) return Map.of();
+        return jpa.findAppointmentAttentions(veterinarianId, appointmentIds).stream()
+                .collect(Collectors.toMap(CareRecordJpaRepository.AppointmentAttention::getAppointmentId,
+                        CareRecordJpaRepository.AppointmentAttention::getId));
     }
 
     @Override

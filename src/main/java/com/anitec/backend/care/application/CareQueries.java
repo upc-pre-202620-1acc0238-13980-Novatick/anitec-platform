@@ -85,7 +85,7 @@ public class CareQueries {
 
     public record AppointmentView(UUID id, UUID animalId, String animalName, UUID farmerId,
                                   String farmerName, String type, Instant scheduledAt, String status,
-                                  String reason) {
+                                  String reason, UUID attentionId) {
     }
 
     public record FarmerAppointmentView(UUID id, UUID animalId, String animalName, String animalCode,
@@ -200,6 +200,9 @@ public class CareQueries {
                         .toList();
         Map<UUID, String> farmers = identityQueries.displayNames(
                 found.stream().map(VeterinaryAppointment::getOwnerId).toList());
+        var attentionIds = records.findAttentionIdsByAppointments(veterinarianId, found.stream()
+                .filter(appointment -> appointment.getStatus() == VeterinaryAppointment.Status.COMPLETADA)
+                .map(VeterinaryAppointment::getId).toList());
         return found.stream()
                 .map(appointment -> new AppointmentView(
                         appointment.getId(),
@@ -212,7 +215,7 @@ public class CareQueries {
                         appointment.getType().name(),
                         appointment.getScheduledAt(),
                         appointment.getStatus().name(),
-                        appointment.getReason()))
+                        appointment.getReason(), attentionIds.get(appointment.getId())))
                 .toList();
     }
 

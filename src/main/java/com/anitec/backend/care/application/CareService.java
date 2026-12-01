@@ -18,6 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.UUID;
 
@@ -110,6 +111,22 @@ public class CareService {
                     "Registre la atención clínica correspondiente antes de completar la cita");
         }
         appointment.changeStatus(newStatus, veterinarianId, Instant.now());
+        return appointments.save(appointment);
+    }
+
+    @Transactional
+    public VeterinaryAppointment rescheduleVisit(UUID veterinarianId, UUID appointmentId, Instant scheduledAt) {
+        var appointment = appointments.findByIdForUpdate(appointmentId)
+                .orElseThrow(() -> DomainException.notFound("Cita no encontrada"));
+        if (!appointment.isAssignedTo(veterinarianId)) {
+            throw DomainException.forbidden("Solo el veterinario asignado puede reprogramar esta cita");
+        }
+        requireLink(veterinarianId, appointment.getOwnerId());
+        if (records.existsByAppointmentId(appointmentId)) {
+            throw DomainException.conflict("ATTENTION_ALREADY_EXISTS", "La cita ya tiene una atención clínica registrada");
+        }
+        // PostgreSQL stores instants at microsecond precision.
+        appointment.reschedule(scheduledAt.truncatedTo(ChronoUnit.MICROS), Instant.now());
         return appointments.save(appointment);
     }
 

@@ -27,6 +27,29 @@ class AppointmentAttentionMigrationTests {
         return new DriverManagerDataSource(url, postgres.getUsername(), postgres.getPassword());
     }
 
+    @Test
+    void v20KeepsHistoricalDatesAndStillRejectsNewPastDates() throws InterruptedException {
+        var db = database();
+        flyway(db, "19").migrate();
+        var jdbc = new JdbcTemplate(db);
+        UUID visit = jdbc.queryForObject("""
+                INSERT INTO care_appointments(animal_id,owner_id,veterinarian_id,type,scheduled_at)
+                VALUES (?,?,?,'VISITA',clock_timestamp()+interval '2 seconds') RETURNING id
+                """, UUID.class, UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID());
+        var oldDate = jdbc.queryForObject("SELECT scheduled_at FROM care_appointments WHERE id=?",
+                java.time.OffsetDateTime.class, visit);
+        Thread.sleep(2200);
+        assertThatThrownBy(() -> jdbc.update("UPDATE care_appointments SET status='COMPLETADA' WHERE id=?", visit))
+                .isInstanceOf(DataIntegrityViolationException.class);
+        assertThat(flyway(db, "20").migrate().migrationsExecuted).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT scheduled_at FROM care_appointments WHERE id=?",
+                java.time.OffsetDateTime.class, visit)).isEqualTo(oldDate);
+        assertThat(jdbc.update("UPDATE care_appointments SET status='COMPLETADA' WHERE id=?", visit)).isEqualTo(1);
+        assertThatThrownBy(() -> jdbc.update("""
+                UPDATE care_appointments SET scheduled_at=clock_timestamp()-interval '1 second' WHERE id=?
+                """, visit)).isInstanceOf(DataIntegrityViolationException.class);
+    }
+
     private Flyway flyway(DriverManagerDataSource db, String target) {
         return Flyway.configure().dataSource(db).target(target)
                 .placeholders(Map.of("admin_email", "retired@bootstrap.invalid",

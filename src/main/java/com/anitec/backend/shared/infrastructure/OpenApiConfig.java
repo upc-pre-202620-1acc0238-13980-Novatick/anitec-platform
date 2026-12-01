@@ -21,6 +21,8 @@ import java.util.*;
 import java.time.Instant;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.env.Environment;
+import org.springframework.core.env.Profiles;
 
 /**
  * Documentation only. Runtime security/DTOs are unchanged; staging still disables live docs.
@@ -57,8 +59,10 @@ public class OpenApiConfig {
     public record NotificationPage(List<NotificationService.NotificationView> content,int page,int size,long total) {}
 
     @Bean
-    public OpenApiCustomizer approvedContracts() {
+    public OpenApiCustomizer approvedContracts(Environment environment) {
+        boolean academic = environment.acceptsProfiles(Profiles.of("academic"));
         return api -> {
+            if (academic) api.setTags(null);
             var schemas=api.getComponents().getSchemas();
             if(schemas==null){schemas=new LinkedHashMap<>();api.getComponents().setSchemas(schemas);}
             var message=envelope(null);
@@ -78,14 +82,23 @@ public class OpenApiConfig {
                 operation.setSecurity(publicAuth?List.of():List.of(new SecurityRequirement().addList(SECURITY_SCHEME)));
                 List<String> roles=roles(verb,path);
                 operation.addExtension("x-roles",roles);
-                operation.addExtension("x-module",switch(path.split("/")[3]){
+                String module = switch(path.split("/")[3]){
                     case "auth","account" -> "identity";
                     case "animals","farms","species" -> "livestock";
                     case "invitations","vet-links" -> "linking";
                     case "visits","attentions" -> "care";
                     case "subscription" -> "subscriptions";
                     default -> "notification";
-                });
+                };
+                operation.addExtension("x-module", module);
+                if (academic) operation.setTags(List.of(switch (module) {
+                    case "identity" -> "Identity and Access";
+                    case "livestock" -> "Livestock Management";
+                    case "linking" -> "Veterinary Linking";
+                    case "care" -> "Veterinary Care";
+                    case "subscriptions" -> "Subscriptions";
+                    default -> "Notifications";
+                }));
                 String note="Autorización: "+(publicAuth?"sin JWT; las credenciales/códigos de cada operación siguen siendo obligatorios cuando corresponda":String.join(" o ",roles)+", con cuenta activa/verificada y sesión vigente")+". ";
                 if(path.startsWith("/api/v1/animals")||path.startsWith("/api/v1/farms")||path.startsWith("/api/v1/attentions"))
                     note+="La lectura se limita al propietario o veterinario con vinculación activa; las escrituras clínicas requieren veterinario autorizado y autoría según la operación. ";
@@ -123,13 +136,19 @@ public class OpenApiConfig {
                 if(!verb.equals("GET")&&!publicAuth)error(operation,"409","Conflicto de estado, integridad o concurrencia: INVALID_STATE_TRANSITION, ALREADY_EXISTS, INVALID_REFERENCE, CONCURRENT_UPDATE; en animales ANIMAL_VERSION_CONFLICT/DUPLICATE_ANIMAL_CODE; en clínica ATTENTION_REQUIRED/ATTENTION_ALREADY_EXISTS cuando corresponda.");
                 if(path.equals("/api/v1/attentions/{attentionId}")&&verb.equals("PUT"))
                     error(operation,"409","ATTENTION_VERSION_CONFLICT: vuelva a consultar antes de actualizar.");
+                if(path.equals("/api/v1/visits/{visitId}/schedule")) {
+                    error(operation,"400","VALIDATION_ERROR o INVALID_DATE: indique una fecha y hora futuras.");
+                    error(operation,"409","INVALID_STATE_TRANSITION si la cita no está vencida y programada, o ATTENTION_ALREADY_EXISTS si ya tiene atención.");
+                }
                 if(path.equals("/api/v1/subscription/my-subscription"))error(operation,"409","CONCURRENT_UPDATE durante propagación del vencimiento: volver a consultar");
                 if(!verb.equals("GET")&&(path.startsWith("/api/v1/animals")||path.startsWith("/api/v1/invitations")||path.startsWith("/api/v1/vet-links")||path.startsWith("/api/v1/attentions")||path.startsWith("/api/v1/visits")||path.startsWith("/api/v1/subscription")))error(operation,"422","Regla de negocio no satisfecha: elegibilidad, cupo, perfil, plan o transición. Consultar errorCode, no inferir datos privados.");
                 if(path.equals("/api/v1/auth/register"))error(operation,"409","EMAIL_ALREADY_REGISTERED: correo ya registrado");
                 if(path.equals("/api/v1/auth/verify"))error(operation,"422","INVALID_CODE; con credenciales de contexto válidas también CODE_EXPIRED o CODE_ATTEMPTS_EXCEEDED. Sin ese contexto, error genérico.");
                 if(path.equals("/api/v1/auth/resend-code"))error(operation,"409","VERIFICATION_NOT_PENDING: la cuenta dejó de estar pendiente durante una operación autorizada");
-                if(path.equals("/api/v1/auth/verify")||path.equals("/api/v1/auth/resend-code")||path.contains("password-recovery")){
-                    error(operation,"429","Límite de intentos/reenvíos/origen. Respuestas públicas no enumeran cuentas.");
+                if(path.equals("/api/v1/auth/verify")||path.equals("/api/v1/auth/resend-code")||path.contains("password-recovery")
+                        ||path.equals("/api/v1/auth/login")||path.equals("/api/v1/auth/register")
+                        ||(path.equals("/api/v1/invitations")&&verb.equals("POST"))){
+                    error(operation,"429","Límite de intentos, reenvíos u origen, incluido ACADEMIC_RATE_LIMIT en modo académico.");
                     operation.getResponses().get("429").addHeaderObject("Retry-After",new Header().description("Segundos mínimos de espera").schema(new IntegerSchema()));
                 }
                 if(!publicAuth)error(operation,"503","AUTHENTICATION_UNAVAILABLE: no se pudo comprobar la sesión; las rutas de simulación también devuelven PAYMENTS_UNAVAILABLE si no están autorizadas");
@@ -163,7 +182,9 @@ public class OpenApiConfig {
             nullable(api,"AnimalDetailResponse","name","breed","birthDate","photoUrl");
             nullable(api,"AnimalListItem","name");
             nullable(api,"FarmResponse","location");
-            nullable(api,"AppointmentView","animalName","reason");
+            nullable(api,"AppointmentView","animalName","reason","attentionId");
+            ((Schema<?>)schemas.get("AppointmentView").getProperties().get("attentionId"))
+                    .setDescription("Atención asociada a la cita COMPLETADA de esta agenda autorizada, o null. El detalle exige su propia autorización.");
             nullable(api,"FarmerAppointmentView","reason");
             enumProperty(api,"FarmerAppointmentView","type",List.of("VISITA","CONTROL"));
             enumProperty(api,"FarmerAppointmentView","status",List.of("PROGRAMADA"));

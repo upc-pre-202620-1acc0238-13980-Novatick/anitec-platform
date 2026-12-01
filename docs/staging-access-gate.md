@@ -1,5 +1,30 @@
 # ANITEC staging access gate
 
+## Modo académico
+
+Usar `SPRING_PROFILES_ACTIVE=prod,academic` únicamente en un entorno con datos aptos para
+demostración y HTTPS. Este modo usa registro, OTP y sesiones JWT normales. El arranque rechaza
+`academic` sin `prod` y su combinación con `staging`, `dev` o `test`. Volver a
+`prod,staging` con la clave privada original para reactivar la barrera y cerrar Swagger.
+
+- Swagger interactivo público en `/api-docs/`, OpenAPI en `/v3/api-docs`. El token de Authorize
+  permanece en memoria del navegador. El acceso de la API se sigue comprobando en cada solicitud.
+- Mantener las credenciales del datasource, `JWT_SECRET`, `SESSION_RECOVERY_KEY` y
+  `EMAIL_VERIFICATION_HMAC_KEY` separados y privados. Usar `DEMO_SEED=false` y
+  `PAYMENTS_SIMULATION_ENABLED=false`. La recuperación de contraseña permanece deshabilitada.
+- Iniciar la verificación del entorno con `EMAIL_DELIVERY_MODE=disabled` y
+  `EMAIL_DELIVERY_WORKER_ENABLED=false`. Para registrar cuentas nuevas con OTP real, habilitar
+  explícitamente `resend` y el worker después de aprobar la ventana y comprobar el outbox.
+  Requiere `RESEND_API_KEY`, `RESEND_FROM` y `EMAIL_OUTBOX_ENCRYPTION_KEY` válidos.
+- En modo académico: registro, reenvío e invitación admiten cuatro solicitudes por minuto por
+  origen y operación y comparten 12 solicitudes cada 24 horas por proceso. Login admite 12 por
+  minuto por origen y 60 en total. Verificación admite 20 por minuto por origen y 100 en total,
+  además de las cuotas OTP existentes. HTTP 429 incluye `Retry-After`. Se usa la dirección que
+  observa el servidor, sin confiar en cabeceras de proxy del cliente. Un proxy puede agrupar
+  orígenes. Los contadores académicos se reinician con el proceso; planificar una sola instancia,
+  una ventana breve y monitorizar la cuota en el proveedor. Los reintentos técnicos del outbox
+  siguen sus límites propios.
+
 Activate **`SPRING_PROFILES_ACTIVE=prod,staging`**. Staging alone fails before beans or Flyway.
 Production validations remain active, including mixed profiles. There is no gate opt-out flag.
 

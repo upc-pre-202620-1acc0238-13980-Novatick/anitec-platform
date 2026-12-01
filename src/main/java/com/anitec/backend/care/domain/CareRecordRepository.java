@@ -1,6 +1,7 @@
 package com.anitec.backend.care.domain;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -29,6 +30,7 @@ public interface CareRecordRepository {
     List<RecentCare> findRecentCareByOwner(UUID ownerId, long offset, int limit);
 
     boolean existsByAppointmentId(UUID appointmentId);
+    Map<UUID, UUID> findAttentionIdsByAppointments(UUID veterinarianId, List<UUID> appointmentIds);
 
     List<CareRecord> findByAnimalIdOrderByAttentionDateDesc(UUID animalId);
 

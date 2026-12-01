@@ -91,6 +91,15 @@ public class VeterinaryAppointment {
         return true;
     }
 
+    public void reschedule(Instant newTime, Instant now) {
+        if (status != Status.PROGRAMADA || scheduledAt.isAfter(now)) {
+            throw DomainException.conflict("INVALID_STATE_TRANSITION",
+                    "Solo se puede reprogramar una cita programada cuya fecha ya transcurrió");
+        }
+        requireFuture(newTime, now);
+        scheduledAt = newTime;
+    }
+
     public boolean isAssignedTo(UUID veterinarianId) {
         return veterinarianId != null && veterinarianId.equals(this.veterinarianId);
     }

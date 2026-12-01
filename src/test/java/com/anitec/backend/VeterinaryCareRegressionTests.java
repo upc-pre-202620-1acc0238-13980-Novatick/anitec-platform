@@ -456,6 +456,111 @@ class VeterinaryCareRegressionTests {
         }
     }
 
+    private Response reschedule(String visit, Instant at, User user) {
+        return call("PATCH", "/visits/" + visit + "/schedule", Map.of("scheduledAt", at.toString()), user);
+    }
+
+    private String expiringVisit(Scenario scenario, Instant expires) {
+        return createdId(call("POST", "/visits/schedule", Map.of("animalId", scenario.animalId,
+                "scheduledAt", expires.toString(), "reason", "Evaluation"), scenario.vet));
+    }
+
+    private void awaitExpiry(Instant expires) throws InterruptedException {
+        Thread.sleep(Math.max(1, java.time.Duration.between(Instant.now(), expires).toMillis() + 50));
+    }
+
+    @Test
+    void reschedulingExpiredVisitKeepsIdentityAndUpdatesBothAgendas() throws Exception {
+        var s = scenario();
+        Instant expires = Instant.now().plusSeconds(3);
+        String visit = expiringVisit(s, expires);
+        awaitExpiry(expires);
+        assertThat(call("GET", "/visits/upcoming", null, s.farmer).data().isEmpty()).isTrue();
+        assertThat(reschedule(visit, expires.minusSeconds(1), s.vet).body().path("errorCode").asText())
+                .isEqualTo("INVALID_DATE");
+        Instant next = expires.truncatedTo(java.time.temporal.ChronoUnit.SECONDS).plusSeconds(3600);
+        var result = reschedule(visit, next, s.vet);
+        assertThat(result.status()).isEqualTo(200);
+        assertThat(result.data().path("id").asText()).isEqualTo(visit);
+        assertThat(result.data().path("animalId").asText()).isEqualTo(s.animalId);
+        assertThat(result.data().path("reason").asText()).isEqualTo("Evaluation");
+        assertThat(result.data().path("status").asText()).isEqualTo("PROGRAMADA");
+        for (var agenda : List.of(call("GET", "/visits", null, s.vet),
+                call("GET", "/visits/upcoming", null, s.farmer))) {
+            assertThat(agenda.status()).isEqualTo(200);
+            assertThat(agenda.data().size()).isEqualTo(1);
+            assertThat(agenda.data().get(0).path("id").asText()).isEqualTo(visit);
+            assertThat(agenda.data().get(0).path("scheduledAt").asText()).isEqualTo(next.toString());
+        }
+        assertThat(reschedule(visit, next.plusSeconds(3600), s.vet).status()).isEqualTo(409);
+    }
+
+    @Test
+    void reschedulingRejectsUnauthenticatedWrongRoleForeignVetAndRevokedLink() throws Exception {
+        var s = scenario();
+        var other = user("VETERINARIO");
+        Instant expires = Instant.now().plusSeconds(3);
+        String visit = expiringVisit(s, expires);
+        awaitExpiry(expires);
+        Instant next = expires.plusSeconds(3600);
+        assertThat(reschedule(visit, next, null).status()).isEqualTo(401);
+        assertThat(reschedule(visit, next, s.farmer).status()).isEqualTo(403);
+        assertThat(reschedule(visit, next, other).status()).isEqualTo(403);
+        assertThat(reschedule(UUID.randomUUID().toString(), next, s.vet).status()).isEqualTo(404);
+        revoke(s);
+        assertThat(reschedule(visit, next, s.vet).status()).isEqualTo(403);
+        assertThat(visitStatus(visit)).isEqualTo("PROGRAMADA");
+    }
+
+    @Test
+    void completedAndCancelledCannotBeRescheduledAndOnlyCompletedShowsItsAttention() throws Exception {
+        var s = scenario();
+        Instant expires = Instant.now().plusSeconds(4);
+        String cancelled = expiringVisit(s, expires);
+        String completed = expiringVisit(s, expires);
+        awaitExpiry(expires);
+        assertThat(call("PATCH", "/visits/" + cancelled + "/status", Map.of("status", "CANCELADA"), s.vet)
+                .status()).isEqualTo(200);
+        String independent = attentionId(s, null);
+        String associated = attentionId(s, completed);
+        assertThat(reschedule(cancelled, expires.plusSeconds(3600), s.vet).status()).isEqualTo(409);
+        var conflict = reschedule(completed, expires.plusSeconds(3600), s.vet);
+        assertThat(conflict.status()).isEqualTo(409);
+        assertThat(conflict.body().path("errorCode").asText()).isEqualTo("ATTENTION_ALREADY_EXISTS");
+        String filter = "/visits?from=" + expires.minusSeconds(1) + "&to=" + expires.plusSeconds(1);
+        var agenda = call("GET", filter, null, s.vet);
+        assertThat(agenda.data().size()).isEqualTo(2);
+        for (JsonNode entry : agenda.data()) {
+            assertThat(entry.path("attentionId").isNull()).isEqualTo(entry.path("id").asText().equals(cancelled));
+            if (entry.path("id").asText().equals(completed)) {
+                assertThat(entry.path("attentionId").asText()).isEqualTo(associated).isNotEqualTo(independent);
+            }
+        }
+        assertThat(call("GET", "/attentions/" + associated, null, s.vet).status()).isEqualTo(200);
+        assertThat(call("GET", filter, null, user("VETERINARIO")).data().isEmpty()).isTrue();
+        revoke(s);
+        assertThat(call("GET", filter, null, s.vet).data().isEmpty()).isTrue();
+        assertThat(call("GET", "/attentions/" + associated, null, s.vet).status()).isEqualTo(403);
+    }
+
+    @Test
+    void rescheduleAndClinicalCompletionSerializeOnTheSameVisit() throws Exception {
+        var s = scenario();
+        Instant expires = Instant.now().plusSeconds(3).truncatedTo(java.time.temporal.ChronoUnit.MILLIS);
+        String visit = expiringVisit(s, expires);
+        awaitExpiry(expires);
+        Instant next = expires.plusSeconds(3600);
+        var outcomes = simultaneously(index -> index == 0
+                ? call("POST", "/attentions", attention(s, visit), s.vet) : reschedule(visit, next, s.vet));
+        assertThat(outcomes.getFirst().status()).isEqualTo(201);
+        assertThat(outcomes.getLast().status()).isIn(200, 409);
+        assertThat(visitStatus(visit)).isEqualTo("COMPLETADA");
+        assertThat(attentionCount(visit)).isEqualTo(1);
+        var actual = jdbc.queryForObject("SELECT scheduled_at FROM care_appointments WHERE id=?",
+                java.time.OffsetDateTime.class, UUID.fromString(visit));
+        assertThat(actual.toInstant()).isEqualTo(outcomes.getLast().status() == 200 ? next : expires);
+    }
+
     @Test
     void databaseUniqueViolationBecomesBusinessConflictAndRollsBackComplements() {
         var scenario = scenario();
