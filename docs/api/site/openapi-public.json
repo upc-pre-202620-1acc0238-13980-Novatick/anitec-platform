@@ -1321,6 +1321,12 @@
             "nullable" : true,
             "type" : "string"
           },
+          "attentionId" : {
+            "description" : "Atención asociada a la cita COMPLETADA de esta agenda autorizada, o null. El detalle exige su propia autorización.",
+            "format" : "uuid",
+            "nullable" : true,
+            "type" : "string"
+          },
           "farmerId" : {
             "format" : "uuid",
             "type" : "string"
@@ -2313,6 +2319,17 @@
             "type" : "string"
           }
         },
+        "type" : "object"
+      },
+      "RescheduleVisitRequest" : {
+        "properties" : {
+          "scheduledAt" : {
+            "example" : "2035-06-01T14:30:00Z",
+            "format" : "date-time",
+            "type" : "string"
+          }
+        },
+        "required" : [ "scheduledAt" ],
         "type" : "object"
       },
       "ResendCodeRequest" : {
@@ -5228,6 +5245,25 @@
             },
             "description" : "FORBIDDEN por permisos o STAGING_ACCESS_DENIED por barrera de staging"
           },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Límite de intentos, reenvíos u origen, incluido ACADEMIC_RATE_LIMIT en modo académico.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Segundos mínimos de espera",
+                "schema" : {
+                  "format" : "int32",
+                  "type" : "integer"
+                }
+              }
+            }
+          },
           "500" : {
             "content" : {
               "application/json" : {
@@ -5355,7 +5391,7 @@
                 }
               }
             },
-            "description" : "Límite de intentos/reenvíos/origen. Respuestas públicas no enumeran cuentas.",
+            "description" : "Límite de intentos, reenvíos u origen, incluido ACADEMIC_RATE_LIMIT en modo académico.",
             "headers" : {
               "Retry-After" : {
                 "description" : "Segundos mínimos de espera",
@@ -5456,7 +5492,7 @@
                 }
               }
             },
-            "description" : "Límite de intentos/reenvíos/origen. Respuestas públicas no enumeran cuentas.",
+            "description" : "Límite de intentos, reenvíos u origen, incluido ACADEMIC_RATE_LIMIT en modo académico.",
             "headers" : {
               "Retry-After" : {
                 "description" : "Segundos mínimos de espera",
@@ -5642,6 +5678,25 @@
             },
             "description" : "EMAIL_ALREADY_REGISTERED: correo ya registrado"
           },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Límite de intentos, reenvíos u origen, incluido ACADEMIC_RATE_LIMIT en modo académico.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Segundos mínimos de espera",
+                "schema" : {
+                  "format" : "int32",
+                  "type" : "integer"
+                }
+              }
+            }
+          },
           "500" : {
             "content" : {
               "application/json" : {
@@ -5742,7 +5797,7 @@
                 }
               }
             },
-            "description" : "Límite de intentos/reenvíos/origen. Respuestas públicas no enumeran cuentas.",
+            "description" : "Límite de intentos, reenvíos u origen, incluido ACADEMIC_RATE_LIMIT en modo académico.",
             "headers" : {
               "Retry-After" : {
                 "description" : "Segundos mínimos de espera",
@@ -5844,7 +5899,7 @@
                 }
               }
             },
-            "description" : "Límite de intentos/reenvíos/origen. Respuestas públicas no enumeran cuentas.",
+            "description" : "Límite de intentos, reenvíos u origen, incluido ACADEMIC_RATE_LIMIT en modo académico.",
             "headers" : {
               "Retry-After" : {
                 "description" : "Segundos mínimos de espera",
@@ -6325,6 +6380,25 @@
               }
             },
             "description" : "Regla de negocio no satisfecha: elegibilidad, cupo, perfil, plan o transición. Consultar errorCode, no inferir datos privados."
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Límite de intentos, reenvíos u origen, incluido ACADEMIC_RATE_LIMIT en modo académico.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Segundos mínimos de espera",
+                "schema" : {
+                  "format" : "int32",
+                  "type" : "integer"
+                }
+              }
+            }
           },
           "500" : {
             "content" : {
@@ -8031,6 +8105,130 @@
         "tags" : [ "Visitas" ],
         "x-module" : "care",
         "x-roles" : [ "GANADERO" ]
+      }
+    },
+    "/api/v1/visits/{visitId}/schedule" : {
+      "patch" : {
+        "description" : "Autorización: VETERINARIO, con cuenta activa/verificada y sesión vigente. Solo veterinario asignado con vínculo activo. La cita debe seguir PROGRAMADA y sin atención. Conserva el UUID y los demás datos. La nueva fecha debe ser futura.",
+        "operationId" : "patch_api_v1_visits_visitId_schedule",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "visitId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RescheduleVisitRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseVisitResponse"
+                }
+              }
+            },
+            "description" : "Operación correcta"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "VALIDATION_ERROR o INVALID_DATE: indique una fecha y hora futuras."
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Credencial/sesión inválida o vencida: INVALID_CREDENTIALS, SESSION_INVALID o ACCESS_TOKEN_EXPIRED; login también puede informar EMAIL_NOT_VERIFIED o ACCOUNT_SUSPENDED"
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "FORBIDDEN por permisos o STAGING_ACCESS_DENIED por barrera de staging"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "NOT_FOUND: recurso referenciado inexistente"
+          },
+          "409" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "INVALID_STATE_TRANSITION si la cita no está vencida y programada, o ATTENTION_ALREADY_EXISTS si ya tiene atención."
+          },
+          "422" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Regla de negocio no satisfecha: elegibilidad, cupo, perfil, plan o transición. Consultar errorCode, no inferir datos privados."
+          },
+          "500" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "INTERNAL_ERROR: fallo inesperado sanitizado"
+          },
+          "503" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "AUTHENTICATION_UNAVAILABLE: no se pudo comprobar la sesión; las rutas de simulación también devuelven PAYMENTS_UNAVAILABLE si no están autorizadas"
+          }
+        },
+        "security" : [ {
+          "bearerAuth" : [ ]
+        } ],
+        "summary" : "Reprogramar una visita o control vencido",
+        "tags" : [ "Visitas" ],
+        "x-module" : "care",
+        "x-roles" : [ "VETERINARIO" ]
       }
     },
     "/api/v1/visits/{visitId}/status" : {

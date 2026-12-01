@@ -60,6 +60,12 @@ public class AppointmentController {
     public record StatusRequest(@NotNull(message = "obligatorio") VeterinaryAppointment.Status status) {
     }
 
+    public record RescheduleVisitRequest(
+            @NotNull(message = "obligatorio")
+            @io.swagger.v3.oas.annotations.media.Schema(example = "2035-06-01T14:30:00Z")
+            Instant scheduledAt) {
+    }
+
     public record VisitResponse(UUID id, UUID animalId, UUID farmerId, String type, Instant scheduledAt,
                                 String status, String reason) {
         static VisitResponse from(VeterinaryAppointment appointment) {
@@ -112,6 +118,16 @@ public class AppointmentController {
         VeterinaryAppointment appointment = careService.changeVisitStatus(
                 CurrentUser.id(), visitId, request.status());
         return ResponseEntity.ok(ApiResponse.ok("Cita actualizada", VisitResponse.from(appointment)));
+    }
+
+    @PatchMapping("/{visitId}/schedule")
+    @Operation(summary = "Reprogramar una visita o control vencido",
+            description = "Solo veterinario asignado con vínculo activo. La cita debe seguir PROGRAMADA y sin atención. Conserva el UUID y los demás datos. La nueva fecha debe ser futura.")
+    public ResponseEntity<ApiResponse<VisitResponse>> reschedule(
+            @PathVariable UUID visitId, @Valid @RequestBody RescheduleVisitRequest request) {
+        requireVeterinarian();
+        var appointment = careService.rescheduleVisit(CurrentUser.id(), visitId, request.scheduledAt());
+        return ResponseEntity.ok(ApiResponse.ok("Cita reprogramada", VisitResponse.from(appointment)));
     }
 
     private void requireVeterinarian() {

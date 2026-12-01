@@ -238,7 +238,8 @@ class FarmerUpcomingVisitsTests {
         var fields = new ArrayList<String>();
         agenda.data().get(0).fieldNames().forEachRemaining(fields::add);
         assertThat(fields).containsExactlyInAnyOrder("id", "animalId", "animalName", "farmerId", "farmerName",
-                "type", "scheduledAt", "status", "reason");
+                "type", "scheduledAt", "status", "reason", "attentionId");
+        assertThat(agenda.data().get(0).path("attentionId").isNull()).isTrue();
         assertThat(call("GET", "/visits", null, s.farmer()).status()).isEqualTo(403);
         assertThat(call("GET", "/visits", null, user("VETERINARIO")).data()).isEmpty();
     }

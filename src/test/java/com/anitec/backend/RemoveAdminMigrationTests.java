@@ -44,7 +44,7 @@ class RemoveAdminMigrationTests {
         assertThat(jdbc.queryForObject("SELECT to_regclass('public.admin_audit_log')", String.class)).isNull();
         assertThat(jdbc.queryForObject("SELECT count(*) FROM livestock_species", Integer.class)).isEqualTo(5);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM subscriptions_plans", Integer.class)).isEqualTo(4);
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM flyway_schema_history WHERE success", Integer.class)).isEqualTo(19);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM flyway_schema_history WHERE success", Integer.class)).isEqualTo(20);
         assertThatThrownBy(() -> jdbc.update("""
                 INSERT INTO identity_accounts(email,password_hash,name,last_name,role)
                 VALUES ('forbidden@example.invalid','disabled','Test','Probe','ADMIN')

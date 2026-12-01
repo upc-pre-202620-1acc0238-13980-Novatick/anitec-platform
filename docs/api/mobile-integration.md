@@ -199,6 +199,27 @@ evita una segunda atención asociada. Los POST independientes siguen admitiendo 
 para el mismo animal y no tienen clave de idempotencia. El frontend conserva el bloqueo ante guardado
 incierto y jamás debe reenviar automáticamente una escritura clínica.
 
+### Reprogramación y atención asociada de la agenda veterinaria
+
+`PATCH /api/v1/visits/{visitId}/schedule` requiere JWT del VETERINARIO asignado y vínculo activo.
+Enviar `{"scheduledAt":"2035-06-01T14:30:00Z"}`. Servidor y base exigen un instante futuro.
+El servidor reprograma únicamente una cita `PROGRAMADA` ya vencida y sin atención asociada.
+El 200 devuelve el `VisitResponse` con el mismo UUID, animal, ganadero, tipo y motivo, el nuevo
+`scheduledAt` y estado `PROGRAMADA`. Volver a consultar agenda y próximas visitas. Kotlin puede
+seguir derivando el rótulo «Vencida» de estado y fecha.
+
+Errores: 400 `VALIDATION_ERROR` o `INVALID_DATE`; 401 sesión ausente o inválida; 403 rol, asignación
+o vínculo; 404 cita inexistente; 409 `INVALID_STATE_TRANSITION` o `ATTENTION_ALREADY_EXISTS`.
+Ante 409, refrescar agenda antes de decidir qué mostrar. La reprogramación y el registro de
+atención usan el mismo bloqueo de cita.
+
+`GET /api/v1/visits?from=…&to=…` añade `attentionId: UUID?` al DTO existente. En una cita
+completada indica la atención realmente asociada, si existe. En los demás casos devuelve null.
+Kotlin debe tolerar el campo ausente al conectarse a versiones anteriores. Abrir
+`GET /api/v1/attentions/{attentionId}` solo si el valor existe y respetar sus propias comprobaciones
+de propiedad y vínculo. Una atención sin cita o que originó un control no se convierte en la
+atención asociada al control.
+
 ### Próximas visitas del GANADERO
 
 `GET /api/v1/visits/upcoming` exige `Authorization: Bearer <accessToken>` y cuenta GANADERO

@@ -37,6 +37,12 @@ roles, filtros o reglas de negocio. La anotación de un código no sustituye una
 
 ## Consultar el sitio sin backend
 
+Para evaluación contra el backend, `prod,academic` sirve el Swagger interactivo de Springdoc
+en `/api-docs/` (redirige a `/swagger-ui/index.html`) y OpenAPI en `/v3/api-docs`. El servidor del
+contrato es el mismo origen de la página. Authorize utiliza Bearer JWT sin persistirlo. Las
+operaciones de producto conservan sus reglas. El Swagger estático descrito a continuación sigue
+siendo de consulta. Consulte los [modos de acceso](../staging-access-gate.md).
+
 ```powershell
 python -m http.server 8099 --bind 127.0.0.1 --directory docs/api/site
 ```
