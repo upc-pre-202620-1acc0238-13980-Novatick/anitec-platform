@@ -1,6 +1,7 @@
 package com.anitec.backend.identity.infrastructure;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.anitec.backend.identity.domain.Account;
 import java.util.LinkedHashMap;
 import java.util.List;
 
@@ -11,10 +12,13 @@ public final class SecurityEmailTemplates {
         if(!code.matches("[0-9]{6}")) throw new IllegalArgumentException("Invalid security code format");
         boolean en="en".equals(language), recovery="PASSWORD_RECOVERY".equals(purpose);
         if(!recovery && !"EMAIL_VERIFICATION".equals(purpose)) throw new IllegalArgumentException("Invalid email purpose");
-        String title=en?(recovery?"Reset your password":"Verify your email"):(recovery?"Restablecer contraseña":"Verificar correo");
-        String text=en?"Your ANITEC code to "+(recovery?"reset your password":"verify your email")+" is: "+code+
+        if (!recovery) {
+            return BrandedEmails.verification(code, en, Account.CODE_TTL).payload(json, from, to);
+        }
+        String title=en?"Reset your password":"Restablecer contraseña";
+        String text=en?"Your ANITEC code to reset your password is: "+code+
                 "\nValid for 10 minutes from issuance. Ignore this email if you did not request it.":
-                "Tu código de ANITEC para "+(recovery?"restablecer tu contraseña":"verificar tu correo")+" es: "+code+
+                "Tu código de ANITEC para restablecer tu contraseña es: "+code+
                 "\nVálido durante 10 minutos desde su emisión. Ignora este correo si no lo solicitaste.";
         String html="<!doctype html><html lang=\""+(en?"en":"es")+"\"><body><h1>ANITEC — "+escape(title)+
                 "</h1><p>"+escape(text).replace("\n","</p><p>")+"</p></body></html>";
