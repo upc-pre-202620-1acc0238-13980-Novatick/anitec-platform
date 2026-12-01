@@ -17,7 +17,23 @@ final class BrandedEmails {
     private static final Illustration VERIFICATION = new Illustration("verification.jpg");
     private static final Illustration LINKING = new Illustration("linking.jpg");
 
+    private static final String PRIMARY = "#10A363";
+    private static final String ACCENT = "#57CF7B";
+    private static final String MEDIUM = "#2AC28B";
+    private static final String PASTEL = "#E8F9EE";
+    private static final String NEUTRAL = "#272727";
+    private static final String READABLE_GREEN = "#087747";
+    private static final String WHITE = "#FFFFFF";
+
     private BrandedEmails() {}
+
+    // Resolve the shared palette before interpolating message or account content.
+    private static String palette(String template) {
+        return template.replace("{primary}", PRIMARY).replace("{accent}", ACCENT)
+                .replace("{medium}", MEDIUM).replace("{pastel}", PASTEL)
+                .replace("{neutral}", NEUTRAL).replace("{readable-green}", READABLE_GREEN)
+                .replace("{white}", WHITE);
+    }
 
     static Message verification(String code, boolean en, Duration ttl) {
         String title = en ? "Verify your email" : "Verifica tu correo";
@@ -30,13 +46,13 @@ final class BrandedEmails {
                 : "Si no solicitaste este código, puedes ignorar este mensaje.";
         String text = (en ? "Your ANITEC code to verify your email is: " : "Tu código de ANITEC para verificar tu correo es: ")
                 + code + "\n" + validity + "\n" + ignore;
-        String details = """
+        String details = palette("""
                 <table role="presentation" width="100%%" cellspacing="0" cellpadding="0" style="max-width:440px;margin:0 auto;">
-                  <tr><td align="center" bgcolor="#e3f6e9" style="padding:12px 6px;border:1px solid #91d9aa;border-radius:14px;color:#075e37;font-size:46px;font-weight:800;letter-spacing:0.1em;white-space:nowrap;">%s</td></tr>
+                  <tr><td align="center" bgcolor="{pastel}" style="padding:12px 6px;border:1px solid {accent};border-radius:14px;color:{readable-green};font-size:46px;font-weight:800;letter-spacing:0.1em;white-space:nowrap;">%s</td></tr>
                 </table>
-                <p style="margin:16px 0 0;color:#08783f;font-weight:bold;">%s</p>
-                <p style="margin:18px 0 0;color:#505b57;font-size:14px;">%s</p>
-                """.formatted(escape(code), validity, ignore);
+                <p style="margin:16px 0 0;color:{readable-green};font-weight:bold;">%s</p>
+                <p style="margin:18px 0 0;color:{neutral};font-size:14px;">%s</p>
+                """).formatted(escape(code), validity, ignore);
         return new Message(en ? "ANITEC - Verify your email" : "ANITEC - Verificar correo", text,
                 layout(en, VERIFICATION, 380, en ? "Hands holding a verified envelope" : "Manos sosteniendo un sobre verificado",
                         title, intro, details), VERIFICATION);
@@ -45,24 +61,29 @@ final class BrandedEmails {
     static Message invitation(EmailSender.Invitation invitation) {
         boolean en = invitation.english();
         String name = invitation.senderName();
-        String card = name.isBlank() ? "" : """
-                <table role="presentation" width="100%%" cellspacing="0" cellpadding="0" bgcolor="#eff9f2" style="width:100%%;table-layout:fixed;text-align:left;border:1px solid #c8e7d5;border-radius:14px;">
+        String card = name.isBlank() ? "" : palette("""
+                <table role="presentation" width="100%%" cellspacing="0" cellpadding="0" bgcolor="{pastel}" style="width:100%%;table-layout:fixed;text-align:left;border:1px solid {accent};border-radius:14px;">
                   <tr>
                     <td width="66" align="center" valign="middle" style="padding:12px 0 12px 8px;">
-                      <span style="display:inline-block;border-radius:24px;background:#d8f2e2;color:#09683c;padding:10px;font-weight:bold;">%s</span>
+                      <span style="display:inline-block;border-radius:24px;background:{accent};color:{white};padding:10px;font-weight:bold;">%s</span>
                     </td>
                     <td valign="middle" style="padding:14px 14px 14px 8px;overflow-wrap:anywhere;word-break:break-word;">
-                      <strong style="color:#182a23;font-size:17px;">%s</strong><br>
-                      <span style="color:#505b57;">%s</span><br>
-                      <span style="color:#08783f;font-size:14px;">%s</span>
+                      <strong style="color:{neutral};font-size:17px;">%s</strong><br>
+                      <span style="color:{neutral};">%s</span><br>
+                      <span style="color:{readable-green};font-size:14px;">%s</span>
                     </td>
                   </tr>
                 </table>
-                """.formatted(escape(initials(name)), escape(name), en ? "Farmer" : "Ganadero",
+                """).formatted(escape(initials(name)), escape(name), en ? "Farmer" : "Ganadero",
                         en ? "Linking request" : "Solicitud de vinculación");
-        String instruction = """
-                <p style="margin:20px 0 0;padding:12px 14px;border-left:3px solid #21a659;background:#edf8f0;text-align:left;color:#16452e;">%s</p>
-                """.formatted(invitation.instruction());
+        String instruction = palette("""
+                <table role="presentation" width="100%%" cellspacing="0" cellpadding="0" style="margin:20px auto 0;">
+                  <tr><td align="center" bgcolor="{pastel}" style="padding:16px 14px;border:1px solid {accent};border-radius:14px;color:{neutral};">
+                    <h2 style="margin:0 0 8px;color:{readable-green};font-size:19px;line-height:1.25;font-weight:bold;">%s</h2>
+                    <p style="margin:0;">%s</p>
+                  </td></tr>
+                </table>
+                """).formatted(invitation.instructionTitle(), invitation.instruction());
         return new Message(invitation.subject(), invitation.text(),
                 layout(en, LINKING, 520, en ? "A farmer and a veterinarian shaking hands" : "Un ganadero y un veterinario se dan la mano",
                         en ? "You have a new invitation!" : "¡Tienes una nueva invitación!", invitation.description(),
@@ -70,32 +91,32 @@ final class BrandedEmails {
     }
 
     private static String layout(boolean en, Illustration image, int width, String alt, String title, String intro, String details) {
-        return """
+        return palette("""
                 <!doctype html><html lang="%s"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>%s</title></head>
-                <body style="margin:0;padding:0;background:#ecf8f2;color:#21342c;font-family:Poppins,Arial,Helvetica,sans-serif;">
-                  <table role="presentation" width="100%%" cellspacing="0" cellpadding="0" bgcolor="#ecf8f2" style="width:100%%;">
+                <body style="margin:0;padding:0;background:{pastel};color:{neutral};font-family:Poppins,Arial,Helvetica,sans-serif;">
+                  <table role="presentation" width="100%%" cellspacing="0" cellpadding="0" bgcolor="{pastel}" style="width:100%%;">
                     <tr><td align="center" style="padding:18px 10px;">
                       <!--[if mso]><table role="presentation" width="600" align="center"><tr><td><![endif]-->
                       <table role="presentation" width="100%%" cellspacing="0" cellpadding="0" bgcolor="#ffffff" style="width:100%%;max-width:600px;background:#fff;border-radius:20px;">
-                        <tr><td align="center" bgcolor="#129e55" style="padding:22px 12px 27px;color:#fff;border-radius:20px 20px 50%% 50%% / 20px 20px 16%% 16%%;background:#129e55;background-image:linear-gradient(115deg,#29b463,#08954c);font-size:42px;letter-spacing:0.05em;font-weight:800;">ANITEC</td></tr>
+                        <tr><td align="center" bgcolor="{accent}" style="padding:22px 12px 27px;color:{white};border-radius:20px 20px 50%% 50%% / 20px 20px 16%% 16%%;background:{accent};font-size:42px;letter-spacing:0.05em;font-weight:800;">ANITEC</td></tr>
                         <tr><td align="center" style="padding:16px 14px 0;">
-                          <img src="cid:%s" width="%d" alt="%s" style="display:block;border:0;width:100%%;max-width:%dpx;height:auto;color:#345845;font-size:14px;">
+                          <img src="cid:%s" width="%d" alt="%s" style="display:block;border:0;width:100%%;max-width:%dpx;height:auto;color:{neutral};font-size:14px;">
                         </td></tr>
                         <tr><td align="center" style="padding:12px 18px 0;font-size:16px;line-height:1.5;">
-                          <h1 style="margin:0;color:#103c29;font-size:30px;line-height:1.16;font-weight:800;">%s</h1>
+                          <h1 style="margin:0;color:{primary};font-size:30px;line-height:1.16;font-weight:800;">%s</h1>
                           <p style="margin:14px auto 20px;max-width:490px;">%s</p>
                           %s
                         </td></tr>
                         <tr><td style="padding:22px 18px 19px;">
-                          <p style="margin:0;border-top:1px solid #bfe5ce;padding-top:15px;color:#145736;font-size:14px;text-align:center;"><strong>ANITEC</strong> · <em>%s</em></p>
+                          <p style="margin:0;border-top:1px solid {medium};padding-top:15px;color:{readable-green};font-size:14px;text-align:center;"><strong>ANITEC</strong> · <em>%s</em></p>
                         </td></tr>
-                        <tr><td bgcolor="#d6f0df" style="height:15px;border-radius:35%% 65%% 20px 20px;background:#d6f0df;background-image:linear-gradient(115deg,#bfe4cb,#e9f7ed,#b0dfbe);font-size:0;">&nbsp;</td></tr>
+                        <tr><td bgcolor="{pastel}" style="height:15px;border-radius:35%% 65%% 20px 20px;background:{pastel};background-image:linear-gradient(115deg,{accent},{pastel},{medium});font-size:0;">&nbsp;</td></tr>
                       </table>
                       <!--[if mso]></td></tr></table><![endif]-->
                     </td></tr>
                   </table>
                 </body></html>
-                """.formatted(en ? "en" : "es", title, image.cid(), width, alt, width, title, intro, details,
+                """).formatted(en ? "en" : "es", title, image.cid(), width, alt, width, title, intro, details,
                         en ? "We care for what matters" : "Cuidamos lo que importa");
     }
 

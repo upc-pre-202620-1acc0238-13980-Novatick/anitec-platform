@@ -8,6 +8,13 @@ El MVP académico ofrece una API común para **Flutter/Dart** y **Android/Kotlin
 el servidor; no incluye los clientes móviles. Los únicos roles funcionales son `GANADERO` y `VETERINARIO`.
 No existe un usuario administrador interactivo.
 
+## Versión académica 1.0.1
+
+La versión 1.0.1 actualiza los correos de verificación OTP e invitación de vinculación en español e inglés. Usa la paleta de ANITEC Kotlin e ilustraciones adjuntas por CID, verificadas en Gmail con Resend desde el laboratorio local. La invitación indica cómo responder en la app. Se conservan los contratos de la API v1, las reglas de verificación y las migraciones existentes.
+
+- [API v1](https://anitec-staging.onrender.com/api/v1/)
+- [Swagger interactivo](https://anitec-staging.onrender.com/api-docs/)
+
 ## Funcionalidades
 
 | Área | Alcance implementado |
@@ -29,8 +36,8 @@ Tener el código implementado no acredita configuración del proveedor ni recepc
 | --- | --- |
 | Java | 21 |
 | Spring Boot | 3.3.5: Web MVC, Security, Validation, Data JPA y Actuator |
-| PostgreSQL | 16 como referencia validada |
-| Flyway | V1–V18; Hibernate valida el esquema |
+| PostgreSQL | 16 en laboratorio y CI; 18 en Neon académico |
+| Flyway | V1–V20; Hibernate valida el esquema |
 | Maven | Wrapper 3.9.9 incluido |
 | API | JJWT 0.12.6; Springdoc OpenAPI 2.6.0 |
 | Calidad | JUnit 5, Spring Boot Test, Testcontainers 1.21.4 y GitHub Actions |

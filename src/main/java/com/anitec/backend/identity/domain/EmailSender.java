@@ -36,14 +36,19 @@ public interface EmailSender {
                     : "Un ganadero desea vincularse contigo para gestionar la salud y el bienestar de sus animales.";
         }
 
+        public String instructionTitle() {
+            return english() ? "Review your invitation in ANITEC" : "Revisa tu invitación en ANITEC";
+        }
+
         public String instruction() {
-            return english() ? "Open ANITEC, sign in and review your linking requests."
-                    : "Abre ANITEC, inicia sesión y revisa tus solicitudes de vinculación.";
+            return english() ? "Open the app and go to your linking requests to accept or decline the invitation."
+                    : "Abre la aplicación e ingresa a tus solicitudes de vinculación para aceptar o rechazar la invitación";
         }
 
         public String text() {
             String sender = senderName.isEmpty() ? "" : "\n\n" + senderName + " · " + (english() ? "Farmer" : "Ganadero");
-            return (english() ? "Hello," : "Hola,") + "\n\n" + description() + sender + "\n\n" + instruction();
+            return (english() ? "Hello," : "Hola,") + "\n\n" + description() + sender + "\n\n"
+                    + instructionTitle() + "\n" + instruction();
         }
     }
     /** Readiness is opt-in; console/unconfigured adapters cannot enable password recovery. */

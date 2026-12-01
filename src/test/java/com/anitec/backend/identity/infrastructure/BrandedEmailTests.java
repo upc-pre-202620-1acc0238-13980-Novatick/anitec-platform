@@ -19,7 +19,8 @@ class BrandedEmailTests {
     void verificationPreservesLeadingZerosAndEmbedsTheOriginalImage() throws Exception {
         var body = json.readTree(SecurityEmailTemplates.payload(json, "ANITEC <sender@example.invalid>",
                 "farmer@example.invalid", "EMAIL_VERIFICATION", "082731", "es"));
-        assertThat(body.path("html").asText()).contains("Verifica tu correo", "082731", "durante 10 minutos");
+        assertThat(body.path("html").asText()).contains("Verifica tu correo", "082731", "durante 10 minutos",
+                "bgcolor=\"#57CF7B\" style=\"padding:22px 12px 27px;color:#FFFFFF;");
         assertThat(body.path("text").asText()).contains("082731", "puedes ignorar", "10 minutos");
         checkImage(body, "verification.jpg");
         writePreview(body, "Preview_Verificacion_OTP.html");
@@ -36,9 +37,11 @@ class BrandedEmailTests {
     void invitationUsesTheOriginalImageAndAnInstructionWithoutLinks() throws Exception {
         var mail = BrandedEmails.invitation(new EmailSender.Invitation(EmailLanguage.ES, "Luis Martínez"));
         var body = json.readTree(mail.payload(json, "ANITEC <sender@example.invalid>", "vet@example.invalid"));
-        assertThat(mail.html()).contains("Luis Martínez", ">LM</span>", "Ganadero", "Abre ANITEC")
-                .doesNotContain("href=", "<button");
-        assertThat(mail.text()).contains("Luis Martínez", "solicitudes de vinculación");
+        assertThat(mail.html()).contains("Luis Martínez", ">LM</span>", "Ganadero", "Revisa tu invitación en ANITEC",
+                        "Abre la aplicación e ingresa a tus solicitudes de vinculación para aceptar o rechazar la invitación",
+                        "bgcolor=\"#57CF7B\"", "bgcolor=\"#E8F9EE\"", "background:#57CF7B;color:#FFFFFF;")
+                .doesNotContain("href=", "<button", "border-left:");
+        assertThat(mail.text()).contains("Luis Martínez", "Revisa tu invitación en ANITEC", "solicitudes de vinculación");
         checkImage(body, "linking.jpg");
         writePreview(body, "Preview_Invitacion_Vinculacion.html");
     }
@@ -51,8 +54,10 @@ class BrandedEmailTests {
                 .doesNotContain("<script>");
         assertThat(named.text()).contains(longName);
         var anonymous = BrandedEmails.invitation(new EmailSender.Invitation(EmailLanguage.EN, null));
-        assertThat(anonymous.html()).contains("A farmer wants to link", "Open ANITEC").doesNotContain("Linking request</span>");
-        assertThat(anonymous.text()).doesNotContain("null");
+        assertThat(anonymous.html()).contains("A farmer wants to link", "Review your invitation in ANITEC",
+                        "Open the app and go to your linking requests to accept or decline the invitation.")
+                .doesNotContain("Linking request</span>");
+        assertThat(anonymous.text()).contains("Review your invitation in ANITEC").doesNotContain("null");
     }
 
     private void checkImage(JsonNode body, String filename) throws Exception {
