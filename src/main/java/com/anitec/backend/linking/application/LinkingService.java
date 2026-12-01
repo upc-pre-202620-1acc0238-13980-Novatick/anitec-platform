@@ -21,6 +21,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -86,13 +87,8 @@ public class LinkingService {
         // E-mail failure keeps the invitation pending and reports UNCONFIRMED (US14 scenario 3).
         boolean sent;
         try {
-            boolean english = language == EmailLanguage.EN;
-            sent = emailSender.send(email,
-                    english ? "ANITEC - Veterinary linking invitation" : "ANITEC - Invitación de vinculación",
-                    english ? "Hello,\n\nA farmer has invited you to link in ANITEC. "
-                            + "Sign in to the app to accept or reject the invitation."
-                            : "Hola,\n\nEl ganadero le ha invitado a vincularse en ANITEC. "
-                            + "Inicie sesión en la aplicación para aceptar o rechazar la invitación.");
+            String senderName = identityQueries.displayNames(List.of(farmerId)).get(farmerId);
+            sent = emailSender.sendInvitation(email, new EmailSender.Invitation(language, senderName));
         } catch (Exception ex) {
             log.warn("Invitation e-mail could not be confirmed");
             sent = false;
