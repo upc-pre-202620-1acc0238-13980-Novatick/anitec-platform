@@ -86,8 +86,8 @@ class RemoveAdminMigrationTests {
         jdbc.update("INSERT INTO care_appointments(animal_id,owner_id,veterinarian_id,type,scheduled_at,origin_attention_id) VALUES (?,?,?,'CONTROL',now()+interval '2 days',?)", animal, farmer, vet, record);
         UUID subscription = jdbc.queryForObject("INSERT INTO subscriptions_subscriptions(account_id,profile,plan_id,plan_type,allowed_capacity) SELECT ?,'GANADERO',id,'GRATUITO',15 FROM subscriptions_plans WHERE profile='GANADERO' AND plan_type='GRATUITO' RETURNING id", UUID.class, admin);
         jdbc.update("INSERT INTO subscriptions_payments(subscription_id,account_id,plan_id,gateway_ref,amount,status) SELECT ?,?,plan_id,'retired-payment',0,'PENDING' FROM subscriptions_subscriptions WHERE id=?", subscription, admin, subscription);
-        // Upgrade the full schema through V19 while preserving product records.
-        assertThat(flyway("upgrade", "latest", true).migrate().migrationsExecuted).isEqualTo(9);
+        // Upgrade the full schema through V20 while preserving product records.
+        assertThat(flyway("upgrade", "latest", true).migrate().migrationsExecuted).isEqualTo(10);
         assertFinalSchema("upgrade", jdbc);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM identity_accounts", Integer.class)).isEqualTo(2);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM livestock_animals", Integer.class)).isEqualTo(3);
