@@ -52,6 +52,17 @@ public class ResendEmailSender implements EmailSender {
             return deliver(json.writeValueAsString(payload),"anitec-invitation/"+UUID.randomUUID(),Instant.now()).kind()==Kind.ACCEPTED;
         } catch(Exception unavailable){return false;}
     }
+    @Override public boolean sendInvitation(String to, Invitation invitation) {
+        if (!enabled || apiKey == null || apiKey.isBlank()) {
+            return send(to, invitation.subject(), invitation.text());
+        }
+        try {
+            String payload = BrandedEmails.invitation(invitation).payload(json, from, to);
+            return deliver(payload, "anitec-invitation/" + UUID.randomUUID(), Instant.now()).kind() == Kind.ACCEPTED;
+        } catch (Exception unavailable) {
+            return false;
+        }
+    }
     public Result deliver(String payload,String idempotencyKey,Instant now) {
         if(!enabled)return new Result(Kind.CONFIGURATION,null,Duration.ofMinutes(5),"DISABLED");
         try {

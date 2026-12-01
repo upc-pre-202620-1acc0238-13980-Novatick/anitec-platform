@@ -14,6 +14,38 @@ public interface EmailSender {
      * "SENT"); false when delivery cannot be confirmed ("UNCONFIRMED").
      */
     boolean send(String to, String subject, String body);
+
+    default boolean sendInvitation(String to, Invitation invitation) {
+        return send(to, invitation.subject(), invitation.text());
+    }
+
+    record Invitation(EmailLanguage language, String senderName) {
+        public Invitation {
+            senderName = senderName == null ? "" : senderName.replaceAll("[\\s\\p{Cntrl}]+", " ").strip();
+        }
+
+        public boolean english() { return language == EmailLanguage.EN; }
+
+        public String subject() {
+            return english() ? "ANITEC - Veterinary linking invitation" : "ANITEC - Invitación de vinculación";
+        }
+
+        public String description() {
+            return english()
+                    ? "A farmer wants to link with you to help manage the health and well-being of their animals."
+                    : "Un ganadero desea vincularse contigo para gestionar la salud y el bienestar de sus animales.";
+        }
+
+        public String instruction() {
+            return english() ? "Open ANITEC, sign in and review your linking requests."
+                    : "Abre ANITEC, inicia sesión y revisa tus solicitudes de vinculación.";
+        }
+
+        public String text() {
+            String sender = senderName.isEmpty() ? "" : "\n\n" + senderName + " · " + (english() ? "Farmer" : "Ganadero");
+            return (english() ? "Hello," : "Hola,") + "\n\n" + description() + sender + "\n\n" + instruction();
+        }
+    }
     /** Readiness is opt-in; console/unconfigured adapters cannot enable password recovery. */
     default boolean passwordRecoveryConfigured() { return false; }
 

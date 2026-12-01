@@ -66,7 +66,7 @@ class LinkingEligibilityTests {
         assertThat(rejected.body().path("errorCode")).isEqualTo(unknown.body().path("errorCode"));
         assertThat(rejected.body().path("message")).isEqualTo(unknown.body().path("message"));
         assertThat(rejected.body().has("data")).isFalse();assertThat(rejected.body().toString().contains(v.email)).isFalse();
-        assertThat(counts()).isEqualTo(before);verify(sender,never()).send(anyString(),anyString(),anyString());
+        assertThat(counts()).isEqualTo(before);verify(sender,never()).sendInvitation(anyString(),any());
     }
 
     @Test void wrongRoleAndUnauthenticatedSendAreStillRejected(){var f=user("GANADERO");var other=user("GANADERO");var v=user("VETERINARIO");
